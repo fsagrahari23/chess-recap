@@ -213,6 +213,18 @@ const DRAW = new Set(['agreed','repetition','stalemate','insufficient','50move',
 let theme = 'bold';
 let stats = null;
 
+/* ---------- usage analytics (GoatCounter: privacy-friendly, no cookies, no usernames sent) ---------- */
+const GOATCOUNTER_CODE = ''; // your site code from goatcounter.com, e.g. 'chessrecap' for https://chessrecap.goatcounter.com
+if (GOATCOUNTER_CODE) {
+  const sc = document.createElement('script');
+  sc.async = true; sc.src = 'https://gc.zgo.at/count.js';
+  sc.dataset.goatcounter = `https://${GOATCOUNTER_CODE}.goatcounter.com/count`;
+  document.head.appendChild(sc);
+}
+function track(event) {
+  try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: event, title: event, event: true }); } catch { }
+}
+
 /* ---------- year options ---------- */
 const thisYear = new Date().getFullYear();
 for (let y = thisYear; y >= thisYear - 8; y--) $('#y').insertAdjacentHTML('beforeend', `<option>${y}</option>`);
@@ -290,7 +302,9 @@ function openingName(eco) {
   const parts = decodeURIComponent(eco.split('/').pop()).split('-');
   const out = [];
   for (const p of parts) { if (/^\d/.test(p)) break; out.push(p); }
-  return out.join(' ').replace(/\bs\b/g, "'s").trim() || null;
+  return out.join(' ').trim()
+    .replace(/\b(Queen|King|Bird|Alekhine|Petrov|Philidor|Owen|Larsen|Bishop|Pirc|Nimzowitsch|Grob)s\b/g, "$1's")
+    .replace(/\bCaro Kann\b/g, 'Caro-Kann').replace(/\bNimzo Indian\b/g, 'Nimzo-Indian').replace(/\bRuy Lopez\b/g, 'Ruy Lopez') || null;
 }
 function family(name) {
   const w = name.split(' ');
@@ -819,7 +833,7 @@ function heatSVG(s, P, c) {
 }
 function heatCard(s, t) {
   const P = HEAT[t], c = calInfo(s.cal, s.year), b = c.best, bestTxt = `${MON3[b.m]} ${b.d} · ${b.n} games`;
-  const rows = [['Busiest day', bestTxt], ['Longest run', `${c.maxRun} days in a row`], ['Busiest month', MONTHS[c.busiestMonth]]];
+  const rows = [['Busiest day', bestTxt], ['Longest run', c.maxRun === 1 ? 'no back-to-back days' : `${c.maxRun} days in a row`], ['Busiest month', MONTHS[c.busiestMonth]]];
   if (t === 'ed') return `<div class="card ed">
     <div class="mast"><span>Calendar</span><span>${s.year}</span></div>
     <div class="h" style="font-size:42px;margin:22px 0 6px"><i>${c.days}</i> days at the board</div>
@@ -933,9 +947,10 @@ async function cardPNG(i) {
   return htmlToImage.toPng(el, { pixelRatio: 3, cacheBust: true });
 }
 const fname = i => i >= KEYS.length ? `${stats.user}-vs-${stats.friend.user}-${stats.year}.png` : `${stats.user}-${stats.year}-recap-${i + 1}.png`;
-function download(url, name) { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+function download(url, name) { track('image-download'); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
 async function toFile(url, name) { const b = await (await fetch(url)).blob(); return new File([b], name, { type: 'image/png' }); }
 async function share(idxs) {
+  track('share');
   const urls = await Promise.all(idxs.map(cardPNG));
   const files = await Promise.all(urls.map((u, k) => toFile(u, fname(idxs[k]))));
   if (navigator.canShare && navigator.canShare({ files })) {
@@ -1133,7 +1148,7 @@ function revealCard(i) {
   if (fresh) {
     SFX.unlock();
     if (i < N - 1) awardBadges(KEYS[i]);
-    else { story.caps[i] = `Final score: ${story.right}/${story.guesses} guesses, ${story.solved}/${story.puzzles} puzzles first try. Level ${lvOf(story.xp)}.`; setTimeout(() => { SFX.win(); confetti(220, 1.2); }, 500); }
+    else { track('story-finished'); story.caps[i] = `Final score: ${story.right}/${story.guesses} guesses, ${story.solved}/${story.puzzles} puzzles first try. Level ${lvOf(story.xp)}.`; setTimeout(() => { SFX.win(); confetti(220, 1.2); }, 500); }
   }
   $('#scap').textContent = story.caps[i] || '';
   $('#snext').style.visibility = 'visible'; $('#sdl').style.visibility = 'visible';
@@ -1357,7 +1372,7 @@ $('#battle').onclick = e => withBusy(e.target, async () => {
   stats.friend = stats.demo ? demoFriend(name) : await load(name, stats.year);
   progress(null);
   status(`Battle ready: @${stats.user} vs @${stats.friend.user}.`);
-  render(); openBattle();
+  render(); openBattle(); track('friend-battle');
 });
 
 /* ---------- controls ---------- */
@@ -1389,7 +1404,7 @@ $('#themes').addEventListener('click', e => {
   document.querySelectorAll('#themes button').forEach(x => x.classList.toggle('on', x === b));
   render();
 });
-$('#demo').onclick = () => { stats = demoStats(); status('Showing demo data for a made-up player.'); progress(null); render(); openStory(); };
+$('#demo').onclick = () => { track('demo'); stats = demoStats(); status('Showing demo data for a made-up player.'); progress(null); render(); openStory(); };
 $('#f').addEventListener('submit', async e => {
   e.preventDefault();
   const user = $('#u').value.trim().replace(/^@/, '');
@@ -1398,7 +1413,7 @@ $('#f').addEventListener('submit', async e => {
   try {
     const s = await load(user, +$('#y').value);
     if (!s.games) throw new Error('No standard chess games found for that year.');
-    stats = s; render();
+    stats = s; render(); track('recap-generated');
     status(`Done. ${fmt(s.games)} games from ${s.year}.`); progress(null); openStory();
   } catch (err) {
     console.error(err); progress(null);
