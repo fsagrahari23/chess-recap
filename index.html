@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess recap generator</title>
+<meta name="description" content="Turn your Chess.com year into shareable story cards. Guess your stats, solve puzzles from your own games, and battle a friend.">
+<meta property="og:title" content="Your chess year, played like a game">
+<meta property="og:description" content="Shareable recap cards, puzzles from your own games, achievements and friend battles.">
+<meta name="theme-color" content="#769656">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23769656'/%3E%3Ctext x='50' y='76' font-size='70' text-anchor='middle' fill='%23EEEED2'%3E%E2%99%9E%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link crossorigin="anonymous" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@400;500&family=Press+Start+2P&family=VT323&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{--bl:#EEEED2;--bd:#769656;margin:0;font-family:Inter,system-ui,sans-serif;color:#1A1A18;min-height:100vh;
+  background:conic-gradient(var(--bd) 25%,var(--bl) 0 50%,var(--bd) 0 75%,var(--bl) 0) 0 0/96px 96px fixed}
+.panel{background:rgba(250,248,242,.94);border-radius:16px;padding:20px 22px;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+.tbin{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px;width:100%}
+.vsbox{display:inline-flex;gap:6px}.vsbox input{width:180px}
+header{max-width:1180px;margin:0 auto;padding:32px 20px 8px}
+h1{font-family:Fraunces,serif;font-weight:500;font-size:34px;margin:0 0 4px}
+.sub{color:#5F5E5A;margin:0 0 20px;font-size:15px}
+form{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input,select,button{font:inherit;font-size:15px;height:42px;border-radius:8px;border:1px solid #B4B2A9;background:#fff;padding:0 12px;color:#1A1A18}
+input{width:220px}
+button{cursor:pointer}
+button.primary{background:#1A1A18;color:#F4EFE3;border-color:#1A1A18;font-weight:500;padding:0 18px}
+button:disabled{opacity:.5;cursor:default}
+.seg{display:inline-flex;border:1px solid #B4B2A9;border-radius:8px;overflow:hidden;background:#fff}
+.seg button{border:0;border-radius:0;height:40px}
+.seg button.on{background:#1A1A18;color:#F4EFE3}
+#status{min-height:22px;margin:14px 0 0;font-size:14px;color:#5F5E5A}
+#status.err{color:#A32D2D}
+.bar{height:4px;background:#D3D1C7;border-radius:2px;overflow:hidden;margin-top:8px;max-width:420px;display:none}
+.bar>div{height:100%;width:0;background:#1A1A18;transition:width .2s}
+.toolbar{max-width:1180px;margin:0 auto;padding:8px 20px;display:none}
+main{max-width:1180px;margin:0 auto;padding:12px 20px 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:28px;justify-items:center}
+.slot{display:flex;flex-direction:column;gap:10px;align-items:center}
+.slot .acts{display:flex;gap:8px;background:rgba(250,248,242,.94);padding:6px;border-radius:10px}
+.slot .acts button{height:36px;font-size:14px}
+footer{text-align:center;font-size:12px;color:#888780;padding:0 20px 30px}
+
+/* ---------- card base ---------- */
+.card{width:360px;height:640px;border-radius:22px;padding:30px 28px 22px;display:flex;flex-direction:column;overflow:hidden;position:relative;font-family:Inter,sans-serif;isolation:isolate;box-shadow:0 6px 24px rgba(0,0,0,.28)}
+.card::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:conic-gradient(rgba(255,255,255,.055) 25%,transparent 0 50%,rgba(255,255,255,.055) 0 75%,transparent 0) 0 0/45px 45px}
+.card.ed::before{background:conic-gradient(rgba(0,0,0,.035) 25%,transparent 0 50%,rgba(0,0,0,.035) 0 75%,transparent 0) 0 0/45px 45px}
+.card.px::before{background:conic-gradient(rgba(255,255,255,.06) 25%,transparent 0 50%,rgba(255,255,255,.06) 0 75%,transparent 0) 0 0/40px 40px}
+.card.light::before{background:conic-gradient(rgba(0,0,0,.04) 25%,transparent 0 50%,rgba(0,0,0,.04) 0 75%,transparent 0) 0 0/45px 45px}
+.foot{margin-top:auto;display:flex;justify-content:space-between;font-size:13px}
+
+/* ---------- bold theme ---------- */
+.bold .k{font-size:14px;opacity:.85;letter-spacing:.02em}
+.bold .t{font-size:30px;font-weight:700;line-height:1.1;margin:22px 0 26px}
+.bold .big{font-size:70px;font-weight:700;line-height:1;letter-spacing:-.02em}
+.bold .mid{font-size:50px;font-weight:700;line-height:1}
+.bold .lab{font-size:15px;opacity:.8;margin:6px 0 24px}
+.bold .foot{opacity:.7}
+.bold .pill{font-size:13px;padding:6px 12px;border-radius:20px;font-weight:500}
+.bold .row{display:flex;justify-content:space-between;font-size:15px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.16)}
+.bold .tile{background:#2C2C2A;border-radius:12px;padding:14px}
+.bold .tile b{display:block;font-size:30px;font-weight:700}
+.bold .tile span{font-size:13px;opacity:.75}
+
+/* ---------- editorial theme ---------- */
+.ed{background:#F4EFE3;color:#1A1A18;border-radius:10px;border:1px solid #D3D1C7;padding:26px 26px 20px}
+.ed .mast{display:flex;justify-content:space-between;font-size:13px;letter-spacing:.12em;text-transform:uppercase;border-bottom:3px double #1A1A18;padding-bottom:8px}
+.ed .h{font-family:Fraunces,serif;font-weight:500;line-height:1.04;letter-spacing:-.01em}
+.ed .s{font-size:14px;color:#5F5E5A;line-height:1.45}
+.ed .r{color:#A32D2D}
+.ed .ln{display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:9px 0;border-bottom:1px dotted #888780}
+.ed .ln span:last-child{text-align:right}
+.ed .mono{font-family:'JetBrains Mono',monospace;font-size:13px}
+.ed .foot{border-top:1px solid #1A1A18;padding-top:8px;color:#5F5E5A;font-family:Fraunces,serif;font-style:italic}
+.ed.inv{background:#1A1A18;color:#F4EFE3;border-color:#1A1A18}
+.ed.inv .mast{border-color:#F4EFE3}
+.ed.inv .foot{border-color:#F4EFE3;color:#B4B2A9}
+
+/* ---------- retro pixel theme ---------- */
+.px{border-radius:0;padding:22px 20px 16px;font-family:'VT323',monospace;font-size:27px;line-height:1.1;border:7px solid #0F0F1B;outline:5px solid #F4EFE3;outline-offset:-14px}
+.px .p2{font-family:'Press Start 2P',monospace;font-size:18px;line-height:1.5}
+.px .foot{font-size:22px;opacity:.8}
+.px .box{border:5px solid currentColor;padding:10px 14px}
+.px .hp{height:18px;border:4px solid currentColor;display:flex}
+.px .hp i{display:block;height:100%}
+.px .kv{display:flex;justify-content:space-between;gap:10px}
+.px .c{text-align:center}
+.px .dim{opacity:.75}
+
+/* ---------- story mode ---------- */
+#story{position:fixed;inset:0;background:linear-gradient(rgba(15,15,14,.72),rgba(15,15,14,.72)),conic-gradient(var(--bd) 25%,var(--bl) 0 50%,var(--bd) 0 75%,var(--bl) 0) 0 0/120px 120px;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#F4EFE3;user-select:none;-webkit-user-select:none}
+#story.open{display:flex}
+#story .prog{display:flex;gap:6px}
+#story .prog span{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.22);overflow:hidden}
+#story .prog span i{display:block;height:100%;width:0;background:#F4EFE3;transition:width .35s}
+#story .fit{position:relative}
+#story .box{position:absolute;top:0;left:0;width:360px;height:640px;transform-origin:top left}
+#story .x{position:absolute;top:10px;right:14px;background:none;border:0;color:#F4EFE3;font-size:30px;height:auto;padding:4px 10px}
+#story .cap{min-height:22px;font-size:15px;text-align:center;color:#D3D1C7;max-width:360px;padding:0 10px}
+#story .nav{display:flex;gap:10px}
+#story .nav button{background:transparent;color:#F4EFE3;border-color:#5F5E5A;height:38px}
+#story .nav button.primary{background:#F4EFE3;color:#1A1A18;border-color:#F4EFE3}
+#sconf{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:60}
+#story .mute{position:absolute;top:14px;left:14px;background:rgba(0,0,0,.35);color:#F4EFE3;border-color:#5F5E5A;height:34px;font-size:13px}
+.xp{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:#FAC775}
+.xpb{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden}
+.xpb i{display:block;height:100%;width:0;background:#FAC775;transition:width .6s cubic-bezier(.2,.9,.3,1)}
+.toast{position:absolute;top:96px;left:50%;transform:translateX(-50%) translateY(-20px);opacity:0;transition:all .35s cubic-bezier(.2,.9,.3,1.3);z-index:61;background:#FAC775;color:#412402;border-radius:14px;padding:10px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.4);min-width:250px;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast .ic{font-size:28px;width:38px;height:38px;border-radius:50%;background:#412402;color:#FAC775;display:flex;align-items:center;justify-content:center}
+.toast b{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.toast span{font-size:16px;font-weight:700}
+.b8{position:relative;width:320px;height:320px;margin:0 auto;display:grid;grid-template-columns:repeat(8,1fr);border-radius:6px;overflow:hidden;touch-action:none;box-shadow:0 0 0 3px #0B0B0B}
+.b8 .s{position:relative;background:var(--bl);display:flex;align-items:center;justify-content:center}
+.b8 .s.d{background:var(--bd)}
+.b8 .s.lm::after{content:'';position:absolute;inset:0;background:rgba(250,199,117,.55)}
+.b8 .s.sl::after{content:'';position:absolute;inset:0;background:rgba(133,183,235,.6)}
+.b8 .s.dot::before{content:'';position:absolute;width:12px;height:12px;border-radius:50%;background:rgba(0,0,0,.28);z-index:2}
+.b8 .s.dot.cap::before{width:34px;height:34px;background:transparent;border:4px solid rgba(0,0,0,.28)}
+.b8 .p8{position:relative;z-index:3;font-size:33px;line-height:1;cursor:grab;transition:transform .05s}
+.b8 .p8.w{color:#FFFFFF;text-shadow:0 0 1px #000,0 0 1px #000,0 0 2px #000,0 0 2px #000}
+.b8 .p8.b{color:#1A1A18;text-shadow:0 0 1px #fff,0 0 2px rgba(255,255,255,.6)}
+.gate .acts2{display:flex;gap:8px;margin-top:10px;justify-content:center}
+.gate .acts2 button{background:#2C2C2A;color:#F4EFE3;border-color:#5F5E5A;height:40px}
+.gate .acts2 button.go{background:#FAC775;color:#412402;border-color:#FAC775;font-weight:700}
+.vsrow{display:grid;grid-template-columns:1fr 96px 1fr;align-items:center;padding:9px 0}
+.vsrow .l{text-align:left}.vsrow .r{text-align:right}.vsrow .m{text-align:center;font-size:13px;opacity:.75;text-transform:uppercase;letter-spacing:.06em}
+.anim .vsrow{animation:pop .45s both;animation-delay:calc(var(--k) * .5s + .4s)}
+.anim .vswin{animation:pop .6s both;animation-delay:3.6s}
+.tapL,.tapR{position:absolute;top:0;bottom:0;width:35%;z-index:2;cursor:pointer}
+.tapL{left:0}.tapR{right:0}
+.gate{width:360px;height:640px;border-radius:22px;background:#1A1A18;box-shadow:0 10px 40px rgba(0,0,0,.5);border:1px solid #444441;padding:30px 26px;display:flex;flex-direction:column;font-family:Inter,sans-serif;color:#F4EFE3}
+.gate .lbl{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#B4B2A9}
+.gate .q{font-family:Fraunces,serif;font-size:31px;font-weight:500;line-height:1.12;margin:14px 0 26px}
+.gate .opt{display:block;width:100%;height:58px;margin-bottom:12px;border-radius:12px;background:#2C2C2A;border:1px solid #444441;color:#F4EFE3;font-size:18px;font-weight:500;text-align:left;padding:0 18px}
+.gate .opt:hover{border-color:#888780}
+.gate .opt.ok{background:#3B6D11;border-color:#97C459}
+.gate .opt.bad{background:#791F1F;border-color:#E24B4A}
+.gate .fb{font-size:17px;min-height:26px;margin-top:6px}
+.board{position:relative;width:300px;height:300px;margin:4px auto 0;display:grid;grid-template-columns:repeat(5,1fr);border-radius:8px;overflow:hidden;touch-action:none}
+.board .sq{background:var(--bl)}.board .sq.d{background:var(--bd)}
+.board .sq.tg{background:#FAC775;animation:pulse 1.1s ease-in-out infinite}
+.board .pc{position:absolute;width:60px;height:60px;display:flex;align-items:center;justify-content:center;font-size:46px;line-height:1;cursor:grab;transition:left .2s,top .2s;z-index:3;color:#F4EFE3;text-shadow:0 0 2px #0B0B0B,0 0 2px #0B0B0B,0 0 3px #0B0B0B}
+.board .pc.drag{transition:none;cursor:grabbing;z-index:5}
+.board .pc.sel{outline:3px solid #85B7EB;outline-offset:-3px;border-radius:6px}
+.board .foe{position:absolute;width:60px;height:60px;display:flex;align-items:center;justify-content:center;font-size:46px;color:#A32D2D;z-index:2;pointer-events:none}
+.shake{animation:shake .35s}
+@keyframes pulse{50%{background:#EF9F27}}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@keyframes pop{from{transform:scale(.86);opacity:0}}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes rise{from{transform:scaleY(0)}}
+@keyframes draw{from{stroke-dashoffset:1200}}
+.anim .card{animation:pop .45s cubic-bezier(.2,.9,.3,1.2)}
+.anim .card div[style*="%;background"],.anim .card i[style*="%;background"]{transform-origin:left;animation:grow .9s .25s ease-out both}
+.anim .card svg rect{transform-box:fill-box;transform-origin:bottom;animation:rise .6s .2s ease-out both}
+.anim .card polyline{stroke-dasharray:1200;animation:draw 1.4s .2s ease-out both}
+</style>
+</head>
+<body>
+<header><div class="panel">
+  <h1>Your chess year, played like a game</h1>
+  <p class="sub">Enter a Chess.com username to make shareable recap cards from public game data.</p>
+  <form id="f">
+    <input id="u" placeholder="hikaru" autocomplete="off" spellcheck="false" required>
+    <select id="y"></select>
+    <div class="seg" id="themes">
+      <button type="button" data-t="bold" class="on">Bold</button>
+      <button type="button" data-t="ed">Editorial</button>
+      <button type="button" data-t="px">Retro pixel</button>
+    </div>
+    <select id="board" aria-label="Board colors">
+      <option value="green">Board: green</option><option value="wood">Board: wood</option><option value="blue">Board: blue</option><option value="slate">Board: slate</option><option value="purple">Board: purple</option>
+    </select>
+    <button class="primary" id="go">Generate recap</button>
+    <button type="button" id="demo">Try a demo</button>
+  </form>
+  <div id="status"></div>
+  <div class="bar" id="bar"><div></div></div>
+</div></header>
+<div class="toolbar" id="tb"><div class="panel tbin">
+  <button class="primary" id="play">▶ Play your recap</button>
+  <button id="dlall">Download all</button>
+  <button id="shareall">Share all</button>
+  <span class="vsbox"><input id="fr" placeholder="friend's username" autocomplete="off" spellcheck="false"><button id="battle">⚔︎ Battle a friend</button></span>
+  <span style="font-size:13px;color:#5F5E5A">Images export at 1080 × 1920, sized for stories.</span>
+</div></div>
+<main id="cards"></main>
+<div id="story" role="dialog" aria-label="Recap story">
+  <canvas id="sconf"></canvas>
+  <button class="x" id="sx" aria-label="Close">×</button>
+  <button class="mute" id="smute">Sound: on</button>
+  <div class="prog" id="sprog"></div>
+  <div class="xp" id="sxp"><span id="sxpl">LV 1</span><div class="xpb"><i id="sxpf"></i></div><span id="sxpn">0 XP</span></div>
+  <div class="toast" id="stoast"></div>
+  <div class="fit" id="sfit"><div class="box" id="sbox"></div></div>
+  <div class="cap" id="scap"></div>
+  <div class="nav"><button id="sprev">‹ Back</button><button id="sdl">Download</button><button class="primary" id="snext">Next ›</button></div>
+</div>
+<footer><span class="panel" style="display:inline-block;padding:6px 12px">Not affiliated with Chess.com. Uses the public Chess.com API; nothing is stored.</span></footer>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MON3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DRAW = new Set(['agreed','repetition','stalemate','insufficient','50move','timevsinsufficient']);
+
+let theme = 'bold';
+let stats = null;
+
+/* ---------- year options ---------- */
+const thisYear = new Date().getFullYear();
+for (let y = thisYear; y >= thisYear - 8; y--) $('#y').insertAdjacentHTML('beforeend', `<option>${y}</option>`);
+
+/* ---------- fetching ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function getJSON(url, tries = 4) {
+  for (let i = 0; i < tries; i++) {
+    const res = await fetch(url);
+    if (res.ok) return res.json();
+    if (res.status === 404) { const e = new Error('notfound'); e.code = 404; throw e; }
+    if (res.status === 429 || res.status >= 500) { await sleep(1200 * (i + 1)); continue; }
+    throw new Error('HTTP ' + res.status);
+  }
+  throw new Error('Chess.com is rate-limiting requests. Wait a minute and try again.');
+}
+function status(msg, err) { const el = $('#status'); el.textContent = msg; el.className = err ? 'err' : ''; }
+function progress(p) { const b = $('#bar'); b.style.display = p == null ? 'none' : 'block'; b.firstElementChild.style.width = (p * 100) + '%'; }
+
+async function toDataURL(url) {
+  try {
+    const r = await fetch(url, { mode: 'cors' });
+    if (!r.ok) return null;
+    const blob = await r.blob();
+    return await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => res(null); fr.readAsDataURL(blob); });
+  } catch { return null; }
+}
+
+async function load(user, year) {
+  status('Looking up ' + user + '…'); progress(0);
+  const base = 'https://api.chess.com/pub/player/' + encodeURIComponent(user.toLowerCase());
+  let profile;
+  try { profile = await getJSON(base); }
+  catch (e) { if (e.code === 404) throw new Error(`No Chess.com player named “${user}”. Check the spelling.`); throw e; }
+  const { archives } = await getJSON(base + '/games/archives');
+  const months = archives.filter(a => a.includes('/' + year + '/'));
+  if (!months.length) throw new Error(`${profile.username || user} has no games in ${year}. Try another year.`);
+  let games = [], done = 0;
+  const queue = [...months];
+  async function worker() {
+    while (queue.length) {
+      const url = queue.shift();
+      const m = +url.split('/').pop();
+      const data = await getJSON(url);
+      games.push(...(data.games || []));
+      done++;
+      progress(done / months.length);
+      status(`Reading ${MONTHS[m - 1]}… ${fmt(games.length)} games so far`);
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  status(`Crunching ${fmt(games.length)} games…`);
+  const avatar = profile.avatar ? await toDataURL(profile.avatar) : null;
+  return computeStats(profile, games, year, avatar);
+}
+
+/* ---------- PGN helpers ---------- */
+function headers(pgn) { const h = {}; (pgn || '').replace(/\[(\w+) "([^"]*)"\]/g, (_, k, v) => { h[k] = v; }); return h; }
+function sanMoves(pgn) {
+  const body = (pgn || '').replace(/\[[^\]]*\]/g, ' ').replace(/\{[^}]*\}/g, ' ').replace(/\([^)]*\)/g, ' ').replace(/\$\d+/g, ' ');
+  return body.split(/\s+/).map(t => t.replace(/^\d+\.+/, '')).filter(t => t && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t));
+}
+function notation(sans, from, to) {
+  let out = [];
+  for (let i = from; i < to; i++) {
+    const n = Math.floor(i / 2) + 1;
+    if (i % 2 === 0) out.push(n + '. ' + sans[i]);
+    else if (i === from) out.push(n + '… ' + sans[i]);
+    else out[out.length - 1] += ' ' + sans[i];
+  }
+  return out;
+}
+function openingName(eco) {
+  if (!eco) return null;
+  const parts = decodeURIComponent(eco.split('/').pop()).split('-');
+  const out = [];
+  for (const p of parts) { if (/^\d/.test(p)) break; out.push(p); }
+  return out.join(' ').replace(/\bs\b/g, "'s").trim() || null;
+}
+function family(name) {
+  const w = name.split(' ');
+  const enders = ['Defense', 'Game', 'Opening', 'Attack', 'Gambit', 'System'];
+  for (let i = 0; i < w.length; i++) if (enders.includes(w[i])) return w.slice(0, i + 1).join(' ');
+  return w.slice(0, 3).join(' ');
+}
+function tcLabel(g) {
+  if (g.time_class === 'daily') return 'Daily';
+  const [b, inc] = (g.time_control || '').split('+');
+  const mins = (+b) / 60;
+  return (mins < 1 ? (+b) + 's' : (Number.isInteger(mins) ? mins : mins.toFixed(1))) + (inc ? '+' + inc : '');
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* ---------- stats ---------- */
+function computeStats(profile, raw, year, avatar) {
+  const me = (profile.username || '').toLowerCase();
+  const games = raw.filter(g => g.rules === 'chess' && g.white && g.black)
+    .map(g => {
+      const isW = g.white.username.toLowerCase() === me;
+      const mine = isW ? g.white : g.black, opp = isW ? g.black : g.white;
+      const res = mine.result === 'win' ? 'W' : DRAW.has(mine.result) ? 'D' : 'L';
+      const h = headers(g.pgn);
+      let start = null;
+      if (h.UTCDate && h.UTCTime) start = Date.parse(h.UTCDate.replace(/\./g, '-') + 'T' + h.UTCTime + 'Z') / 1000;
+      let dur = start ? g.end_time - start : NaN;
+      const sans = sanMoves(g.pgn);
+      if (g.time_class === 'daily') dur = 0;
+      else if (!(dur > 0 && dur < 4 * 3600)) {
+        const [b, inc] = (g.time_control || '0').split('+').map(Number);
+        dur = Math.min(b * 2, b * 0.75 * 2) + (inc || 0) * sans.length;
+      }
+      return { g, isW, mine, opp, res, sans, dur, start: g.end_time - dur, end: g.end_time, how: res === 'W' ? opp.result : mine.result };
+    })
+    .sort((a, b) => a.end - b.end);
+
+  const n = games.length;
+  const W = games.filter(x => x.res === 'W').length, D = games.filter(x => x.res === 'D').length, L = n - W - D;
+  let streak = 0, cur = 0;
+  for (const x of games) { if (x.res === 'W') { cur++; streak = Math.max(streak, cur); } else cur = 0; }
+  const moves = games.reduce((s, x) => s + Math.ceil(x.sans.length / 2), 0);
+  const hours = games.reduce((s, x) => s + x.dur, 0) / 3600;
+  const mates = games.filter(x => x.res === 'W' && x.how === 'checkmated').length;
+
+  /* rating */
+  const byClass = {};
+  for (const x of games) if (x.g.rated && x.g.time_class) (byClass[x.g.time_class] ||= []).push(x);
+  const live = ['blitz', 'rapid', 'bullet'].filter(c => byClass[c]);
+  const pool = live.length ? live : Object.keys(byClass);
+  const cls = pool.sort((a, b) => byClass[b].length - byClass[a].length)[0];
+  let rating = null;
+  if (cls) {
+    const rg = byClass[cls];
+    const months = Array.from({ length: 12 }, () => null);
+    const firstOf = Array.from({ length: 12 }, () => null);
+    for (const x of rg) { const m = new Date(x.end * 1000).getMonth(); if (firstOf[m] == null) firstOf[m] = x.mine.rating; months[m] = x.mine.rating; }
+    let best = null;
+    for (let m = 0; m < 12; m++) if (months[m] != null) { const gain = months[m] - firstOf[m]; if (!best || gain > best.gain) best = { m, gain }; }
+    const rs = rg.map(x => x.mine.rating);
+    const start = rs[0], end = rs[rs.length - 1], peak = Math.max(...rs);
+    const peakIdx = rs.indexOf(peak);
+    rating = { cls, start, end, peak, delta: end - start, months, best, peakMonth: new Date(rg[peakIdx].end * 1000).getMonth(), count: rg.length };
+  }
+
+  /* openings */
+  function topOpening(side) {
+    const map = {};
+    for (const x of games) {
+      if (x.isW !== side) continue;
+      const nm = openingName(x.g.eco); if (!nm) continue;
+      const f = family(nm);
+      const o = (map[f] ||= { name: f, n: 0, w: 0, d: 0, l: 0, sample: x.sans });
+      o.n++; o[x.res.toLowerCase()]++;
+    }
+    const top = Object.values(map).sort((a, b) => b.n - a.n)[0];
+    if (!top) return null;
+    return { ...top, line: notation(top.sample, 0, Math.min(5, top.sample.length)).join(' '), pw: top.w / top.n, pd: top.d / top.n, pl: top.l / top.n };
+  }
+  const white = topOpening(true), black = topOpening(false);
+
+  /* biggest scalp */
+  const howTxt = { checkmated: 'by checkmate', resigned: 'by resignation', timeout: 'on time', abandoned: 'by abandonment' };
+  let scalp = null;
+  for (const x of games) if (x.res === 'W' && x.g.rated) {
+    const diff = x.opp.rating - x.mine.rating;
+    if (!scalp || x.opp.rating > scalp.oppRating) scalp = { opp: x.opp.username, oppRating: x.opp.rating, diff, tc: tcLabel(x.g), cls: x.g.time_class, date: new Date(x.end * 1000), how: howTxt[x.how] || 'on the board', moves: Math.ceil(x.sans.length / 2), finale: notation(x.sans, Math.max(0, x.sans.length - 5), x.sans.length), result: x.isW ? '1–0' : '0–1', url: x.g.url };
+  }
+
+  /* nemesis */
+  const opps = {};
+  for (const x of games) { const k = x.opp.username; const o = (opps[k] ||= { opp: k, w: 0, d: 0, l: 0, n: 0 }); o.n++; o[x.res.toLowerCase()]++; }
+  const nemesis = Object.values(opps).filter(o => o.l >= 3 && o.l > o.w).sort((a, b) => (b.l - b.w) - (a.l - a.w) || b.l - a.l)[0] || null;
+  const rival = Object.values(opps).sort((a, b) => b.n - a.n)[0] || null;
+
+  /* persona */
+  const hourOf = x => new Date(x.start * 1000).getHours();
+  const share = f => n ? games.filter(f).length / n : 0;
+  const night = share(x => hourOf(x) < 5), early = share(x => { const h = hourOf(x); return h >= 5 && h < 9; });
+  const weekend = share(x => [0, 6].includes(new Date(x.start * 1000).getDay()));
+  const bullet = share(x => x.g.time_class === 'bullet');
+  const losses = games.filter(x => x.res === 'L'), wins = games.filter(x => x.res === 'W');
+  const resignL = losses.length ? losses.filter(x => x.how === 'resigned').length / losses.length : 1;
+  const flagW = wins.length ? wins.filter(x => x.how === 'timeout').length / wins.length : 0;
+  const flagL = losses.length ? losses.filter(x => x.how === 'timeout').length / losses.length : 0;
+  const mateW = wins.length ? mates / wins.length : 0;
+  const avgLen = n ? moves / n : 0;
+  const hourStats = Array.from({ length: 24 }, () => ({ n: 0, w: 0 }));
+  for (const x of games) { const h = hourOf(x); hourStats[h].n++; if (x.res === 'W') hourStats[h].w++; }
+  const minN = Math.max(8, n * 0.03);
+  const ranked = hourStats.map((s, h) => ({ h, ...s, r: s.n ? s.w / s.n : 0 })).filter(s => s.n >= minN).sort((a, b) => b.r - a.r);
+  const hh = h => (h % 12 || 12) + (h < 12 ? ' am' : ' pm');
+  const bestHour = ranked[0] ? hh(ranked[0].h) : null, worstHour = ranked.length > 1 ? hh(ranked[ranked.length - 1].h) : null;
+  const pct = v => Math.round(v * 100) + '%';
+  const candidates = [
+    [night >= 0.2, { title: 'The night owl', icon: '☾', desc: `${pct(night)} of your games started after midnight.` }],
+    [bullet >= 0.5, { title: 'The bullet gremlin', icon: '⚡︎', desc: `${pct(bullet)} of your games were bullet. Thinking is optional.` }],
+    [early >= 0.2, { title: 'The early bird', icon: '☀︎', desc: `${pct(early)} of your games started before 9 am.` }],
+    [flagW >= 0.3, { title: 'The flag hunter', icon: '⚑', desc: `${pct(flagW)} of your wins came on the clock.` }],
+    [mateW >= 0.3, { title: 'The executioner', icon: '♛', desc: `${pct(mateW)} of your wins ended in checkmate.` }],
+    [weekend >= 0.45, { title: 'The weekend warrior', icon: '♜', desc: `${pct(weekend)} of your games were on Saturdays and Sundays.` }],
+    [avgLen >= 45, { title: 'The marathoner', icon: '♚', desc: `Your games averaged ${Math.round(avgLen)} moves. You play it out.` }],
+    [true, { title: 'The grinder', icon: '♞', desc: `${fmt(n)} games, ${pct(W / (n || 1))} won. Steady and relentless.` }],
+  ];
+  const persona = candidates.find(c => c[0])[1];
+  if (bestHour) persona.desc += ` You played best at ${bestHour}` + (worstHour && worstHour !== bestHour ? `, and worst at ${worstHour}.` : '.');
+  const tags = [];
+  if (resignL < 0.25 && losses.length > 10) tags.push('Never resigns');
+  if (flagL >= 0.35) tags.push('Flag victim');
+  if (flagW >= 0.3 && persona.title !== 'The flag hunter') tags.push('Flag hunter');
+  if (night >= 0.2 && persona.title !== 'The night owl') tags.push('Night owl');
+  if (bullet >= 0.3 && persona.title !== 'The bullet gremlin') tags.push('Bullet addict');
+  if (live.includes('blitz') && byClass.blitz.length / n > 0.5) tags.push('Blitz addict');
+  if (streak >= 10) tags.push('Streaky');
+  if (weekend >= 0.45 && persona.title !== 'The weekend warrior') tags.push('Weekend warrior');
+  persona.tags = tags.slice(0, 2);
+  /* RPG-style attributes, each 0..1, for the retro theme */
+  const attrs = {
+    spd: share(x => x.g.time_class === 'bullet' || x.g.time_class === 'blitz'),
+    atk: mateW,
+    def: Math.min(1, (n ? D / n : 0) * 6),
+    will: losses.length ? 1 - resignL : 1,
+  };
+
+  /* calendar, badge inputs, puzzles, head-to-head */
+  const cal = Array.from({ length: 12 }, () => Array(31).fill(0));
+  for (const x of games) { const d = new Date(x.end * 1000); if (d.getFullYear() === year) cal[d.getMonth()][d.getDate() - 1]++; }
+  const extra = {
+    nightN: games.filter(x => hourOf(x) < 5).length,
+    earlyN: games.filter(x => { const h = hourOf(x); return h >= 5 && h < 8; }).length,
+    bulletN: games.filter(x => x.g.time_class === 'bullet').length,
+    quickMate: games.some(x => x.res === 'W' && x.how === 'checkmated' && x.sans.length < 30),
+    longGame: games.some(x => x.sans.length >= 160),
+  };
+  const puzzles = games.filter(x => x.res === 'W' && x.how === 'checkmated' && x.sans.length >= 6)
+    .sort((a, b) => b.opp.rating - a.opp.rating).slice(0, 5)
+    .map(x => ({ sans: x.sans, color: x.isW ? 'w' : 'b', opp: x.opp.username, oppRating: x.opp.rating, date: new Date(x.end * 1000), tc: tcLabel(x.g), cls: x.g.time_class }));
+  const h2h = {};
+  for (const o of Object.values(opps)) h2h[o.opp.toLowerCase()] = { w: o.w, d: o.d, l: o.l };
+
+  const name = profile.username || me;
+  return { user: name, initials: name.slice(0, 2).toUpperCase(), avatar, year, games: n, wins: W, draws: D, losses: L, winRate: n ? W / n : 0, streak, moves, hours, mates, rating, white, black, scalp, nemesis, rival, persona, attrs, cal, extra, puzzles, h2h };
+}
+
+/* ---------- demo ---------- */
+function demoCal(y) {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const cal = Array.from({ length: 12 }, () => Array(31).fill(0));
+  for (let m = 0; m < 12; m++) {
+    const dim = new Date(y, m + 1, 0).getDate(), busy = [0.5, 0.6, 0.9, 0.7, 0.6, 0.5, 0.8, 0.7, 0.6, 1, 0.9, 0.8][m];
+    for (let d = 0; d < dim; d++) if (rnd() < 0.72) cal[m][d] = Math.round(rnd() * 22 * busy) + 1;
+  }
+  cal[2][13] = 41;
+  return cal;
+}
+function demoFriend(name) {
+  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const r = k => ((h >> k) & 255) / 255;
+  return { user: name, initials: name.slice(0, 2).toUpperCase(), avatar: null, games: 900 + Math.round(r(1) * 3000), winRate: .44 + r(3) * .12, streak: 5 + Math.round(r(5) * 15), hours: 150 + Math.round(r(7) * 500), mates: 100 + Math.round(r(9) * 400), rating: { cls: 'blitz', peak: 1200 + Math.round(r(11) * 500) } };
+}
+function demoStats() {
+  const y = +$('#y').value;
+  return { user: 'knightowl22', initials: 'KO', avatar: null, year: y, games: 2847, wins: 1480, draws: 256, losses: 1111, winRate: 1480 / 2847, streak: 14, moves: 109330, hours: 412, mates: 388,
+    rating: { cls: 'blitz', start: 1104, end: 1422, peak: 1467, delta: 318, months: [1110, 1138, 1126, 1190, 1212, 1184, 1265, 1301, 1288, 1402, 1467, 1422], best: { m: 9, gain: 96 }, peakMonth: 10, count: 2210 },
+    white: { name: 'Italian Game', n: 611, pw: .56, pd: .09, pl: .35, line: '1. e4 e5 2. Nf3 Nc6 3. Bc4' },
+    black: { name: 'Sicilian Defense', n: 540, pw: .49, pd: .08, pl: .43, line: '1. e4 c5 2. Nf3 d6 3. d4' },
+    scalp: { opp: 'tactix_queen', oppRating: 1912, diff: 490, tc: '3+2', cls: 'blitz', date: new Date(y, 2, 14), how: 'by checkmate', moves: 34, finale: ['32. Qxf7+ Kh8', '33. Qf8+ Rxf8', '34. Rxf8#'], result: '1–0' },
+    nemesis: { opp: 'pawnstorm_99', w: 2, d: 0, l: 11, n: 13 }, rival: { opp: 'pawnstorm_99', n: 13 },
+    persona: { title: 'The night owl', icon: '☾', desc: '41% of your games started after midnight. You played best at 1 am, and worst at 8 am.', tags: ['Blitz addict', 'Never resigns'] },
+    attrs: { spd: .85, atk: .27, def: .54, will: .9 },
+    cal: demoCal(y), extra: { nightN: 1167, earlyN: 64, bulletN: 210, quickMate: true, longGame: true },
+    puzzles: [
+      { sans: ['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6', 'Qxf7#'], color: 'w', opp: 'tactix_queen', oppRating: 1912, date: new Date(y, 2, 14), tc: '3+2', cls: 'blitz' },
+      { sans: ['f3', 'e5', 'g4', 'Qh4#'], color: 'b', opp: 'hasty_harry', oppRating: 1388, date: new Date(y, 6, 2), tc: '1+0', cls: 'bullet' },
+    ],
+    h2h: { pawnstorm_99: { w: 2, d: 0, l: 11 } }, demo: true };
+}
+
+/* ---------- shared bits ---------- */
+const BRAND = '♞ my chess recap';
+const dateTxt = d => MON3[d.getMonth()] + ' ' + d.getDate();
+const avatarHTML = (s, size, bg, fg) => s.avatar
+  ? `<img src="${s.avatar}" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover">`
+  : `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${size * .38}px">${esc(s.initials)}</div>`;
+const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi'];
+
+function sparkline(r, color, dot) {
+  const pts = r.months.map((v, m) => v == null ? null : [m, v]).filter(Boolean);
+  if (pts.length < 2) return '';
+  const vs = pts.map(p => p[1]), lo = Math.min(...vs), hi = Math.max(...vs), span = (hi - lo) || 1;
+  const xy = pts.map(([m, v]) => [10 + m * (280 / 11), 140 - ((v - lo) / span) * 120]);
+  const pk = xy[vs.indexOf(hi)];
+  return `<svg viewBox="0 0 300 150" width="304" height="152" style="display:block;margin:6px 0"><polyline fill="none" stroke="${color}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" points="${xy.map(p => p.join(',')).join(' ')}"/><circle cx="${pk[0]}" cy="${pk[1]}" r="8" fill="${dot}"/></svg>`;
+}
+function bars(r) {
+  const vs = r.months.filter(v => v != null);
+  if (!vs.length) return '';
+  const hi = Math.max(...vs), lo0 = Math.min(...vs), lo = lo0 - (hi - lo0 || 50) * 0.35;
+  let out = `<svg viewBox="0 0 300 140" width="304" height="142" style="display:block"><line x1="0" y1="139" x2="300" y2="139" stroke="#1A1A18" stroke-width="1"/>`;
+  r.months.forEach((v, m) => {
+    if (v == null) return;
+    const h = ((v - lo) / (hi - lo)) * 130;
+    out += `<rect x="${m * 25 + 3}" y="${139 - h}" width="19" height="${h}" fill="${r.best && r.best.m === m ? '#A32D2D' : '#1A1A18'}"/>`;
+  });
+  return out + '</svg><div class="mono" style="display:flex;justify-content:space-between;padding:4px 6px 0;color:#5F5E5A">' + 'JFMAMJJASOND'.split('').map(c => `<span>${c}</span>`).join('') + '</div>';
+}
+function wdlBar(o, cw, cd, cl) {
+  return `<div style="display:flex;height:14px;border-radius:7px;overflow:hidden"><div style="width:${o.pw * 100}%;background:${cw}"></div><div style="width:${o.pd * 100}%;background:${cd}"></div><div style="width:${o.pl * 100}%;background:${cl}"></div></div>
+  <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:6px"><span>${Math.round(o.pw * 100)}% won</span><span>${Math.round(o.pd * 100)}% drawn</span><span>${Math.round(o.pl * 100)}% lost</span></div>`;
+}
+function miniBoard() {
+  let sq = '';
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if ((r + c) % 2) sq += `<rect x="${c}" y="${r}" width="1" height="1" fill="#888780"/>`;
+  return `<svg viewBox="0 0 8 8" width="190" height="190" shape-rendering="crispEdges" style="display:block;margin:20px auto 18px;border-radius:6px"><rect width="8" height="8" fill="#D3D1C7"/>${sq}<rect x="4" y="6" width="1" height="1" fill="#F0997B"/><rect x="4" y="4" width="1" height="1" fill="#D85A30"/><rect x="2" y="3" width="1" height="1" fill="#D85A30"/></svg>`;
+}
+
+/* ---------- bold theme ---------- */
+const BOLD = [
+  s => `<div class="card bold" style="background:#1F3A2B;color:#EAF3DE">
+    <div class="k">@${esc(s.user)} · ${s.year} recap</div>
+    <div class="t">Your year on<br>the board</div>
+    <div class="big">${fmt(s.games)}</div><div class="lab">games played</div>
+    <div class="mid">${fmt(s.hours)} h</div><div class="lab">at the board</div>
+    <div class="mid" style="color:#97C459">${s.streak}</div><div class="lab">longest win streak</div>
+    <div class="foot"><span>1 / 6</span><span>${BRAND}</span></div></div>`,
+  s => { const r = s.rating; return `<div class="card bold" style="background:#26215C;color:#EEEDFE">
+    <div class="k">Rating journey · ${r ? esc(r.cls) : ''}</div>
+    ${r ? `<div class="t">You ${r.delta >= 0 ? 'climbed' : 'moved'} ${r.delta >= 0 ? '+' : ''}${fmt(r.delta)}</div>
+    <div style="display:flex;justify-content:space-between;font-size:15px"><span>Start ${fmt(r.start)}</span><span style="color:#AFA9EC;font-weight:500">Peak ${fmt(r.peak)}</span><span>Now ${fmt(r.end)}</span></div>
+    ${sparkline(r, '#AFA9EC', '#EEEDFE')}
+    ${r.best ? `<div style="font-size:17px;line-height:1.5;margin-top:14px">Best month: <b>${MONTHS[r.best.m]}</b><br><span style="opacity:.8">${r.best.gain >= 0 ? '+' : ''}${fmt(r.best.gain)} in one month</span></div>` : ''}`
+    : `<div class="t">No rated games this year</div>`}
+    <div class="foot"><span>2 / 6</span><span>${BRAND}</span></div></div>`; },
+  s => { const o = s.white || s.black; return `<div class="card bold" style="background:#F1EFE8;color:#2C2C2A">
+    <div class="k">Signature opening</div>
+    ${o ? `${miniBoard()}
+    <div style="font-size:30px;font-weight:700;line-height:1.1">${esc(o.name)}</div>
+    <div style="font-size:15px;opacity:.75;margin:6px 0 18px">as ${s.white ? 'white' : 'black'} · ${fmt(o.n)} games</div>
+    ${wdlBar(o, '#639922', '#B4B2A9', '#E24B4A')}
+    ${s.white && s.black ? `<div style="font-size:15px;margin-top:20px">As black: <b>${esc(s.black.name)}</b></div>` : ''}` : '<div class="t">No opening data</div>'}
+    <div class="foot"><span>3 / 6</span><span>${BRAND}</span></div></div>`; },
+  s => { const c = s.scalp, nm = s.nemesis; return `<div class="card bold" style="background:#FAC775;color:#412402">
+    <div class="k">Biggest scalp</div>
+    ${c ? `<div class="t" style="margin:18px 0 6px">You beat a ${fmt(c.oppRating)}</div>
+    <div style="font-size:15px;opacity:.85;margin-bottom:20px">${c.diff > 0 ? `+${fmt(c.diff)} above your rating that day` : 'your highest-rated win'}</div>
+    <div style="background:#412402;color:#FAEEDA;border-radius:14px;padding:16px 18px;font-size:15px;line-height:1.7">vs @${esc(c.opp)}<br>${cap(c.cls)} ${esc(c.tc)} · ${dateTxt(c.date)}<br><span style="color:#FAC775">Won ${c.how} · ${c.moves} moves</span></div>`
+    : `<div class="t" style="margin:18px 0 6px">No rated wins yet</div>`}
+    ${nm ? `<div style="font-size:26px;font-weight:700;margin:28px 0 6px">Your nemesis</div>
+    <div style="font-size:18px">@${esc(nm.opp)}</div><div style="font-size:15px;opacity:.8">beat you ${nm.l} times out of ${nm.n}</div>`
+    : s.rival ? `<div style="font-size:26px;font-weight:700;margin:28px 0 6px">Your rival</div><div style="font-size:18px">@${esc(s.rival.opp)}</div><div style="font-size:15px;opacity:.8">${s.rival.n} games together</div>` : ''}
+    <div class="foot"><span>4 / 6</span><span>${BRAND}</span></div></div>`; },
+  s => `<div class="card bold" style="background:#D4537E;color:#FBEAF0">
+    <div class="k">Your chess personality</div>
+    <div style="margin:auto 0;text-align:center">
+      <div style="font-size:84px;line-height:1">${s.persona.icon}</div>
+      <div style="font-size:40px;font-weight:700;line-height:1.05;margin:18px 0 14px">${esc(s.persona.title)}</div>
+      <div style="font-size:17px;line-height:1.5">${esc(s.persona.desc)}</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:20px">${s.persona.tags.map(t => `<span class="pill" style="background:#FBEAF0;color:#72243E">${esc(t)}</span>`).join('')}</div>
+    <div class="foot"><span>5 / 6</span><span>${BRAND}</span></div></div>`,
+  s => `<div class="card bold" style="background:#0B0B0B;color:#F1EFE8">
+    <div style="display:flex;align-items:center;gap:12px">${avatarHTML(s, 54, '#5DCAA5', '#04342C')}
+      <div><div style="font-size:19px;font-weight:700">@${esc(s.user)}</div><div style="font-size:14px;opacity:.7">${s.year} recap</div></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:26px 0 18px">
+      <div class="tile"><b>${fmt(s.games)}</b><span>games</span></div>
+      <div class="tile"><b style="color:#5DCAA5">${s.rating ? fmt(s.rating.peak) : '—'}</b><span>peak ${s.rating ? esc(s.rating.cls) : ''}</span></div>
+      <div class="tile"><b>${Math.round(s.winRate * 100)}%</b><span>win rate</span></div>
+      <div class="tile"><b>${s.streak}</b><span>best streak</span></div>
+    </div>
+    <div class="row"><span>Opening</span><span>${esc((s.white || s.black || {}).name || '—')}</span></div>
+    <div class="row"><span>${s.nemesis ? 'Nemesis' : 'Rival'}</span><span>@${esc((s.nemesis || s.rival || {}).opp || '—')}</span></div>
+    <div class="row" style="border:none"><span>Persona</span><span>${esc(s.persona.title.replace(/^The /, ''))}</span></div>
+    <div class="foot"><span>6 / 6</span><span>${BRAND}</span></div></div>`,
+];
+
+/* ---------- editorial theme ---------- */
+const edFoot = i => `<div class="foot"><span>${ROMAN[i]}</span><span>${BRAND}</span></div>`;
+const ED = [
+  s => `<div class="card ed">
+    <div class="mast"><span>The recap</span><span>No. ${s.year}</span></div>
+    <div class="h" style="font-size:46px;margin:26px 0 8px">A year of <i>${fmt(s.games)}</i> games</div>
+    <div class="s" style="margin-bottom:26px">@${esc(s.user)}, by the numbers</div>
+    <div class="ln"><span>Hours played</span><span>${fmt(s.hours)}</span></div>
+    <div class="ln"><span>Moves made</span><span>${fmt(s.moves)}</span></div>
+    <div class="ln"><span>Win streak</span><span class="r">${s.streak}</span></div>
+    <div class="ln"><span>Checkmates delivered</span><span>${fmt(s.mates)}</span></div>
+    <div class="ln"><span>Won · drawn · lost</span><span>${fmt(s.wins)} · ${fmt(s.draws)} · ${fmt(s.losses)}</span></div>
+    ${edFoot(0)}</div>`,
+  s => { const r = s.rating; return `<div class="card ed">
+    <div class="mast"><span>Rating</span><span>${r ? esc(r.cls) : ''}</span></div>
+    ${r ? `<div class="h" style="font-size:96px;margin:22px 0 4px">${r.delta >= 0 ? '+' : '−'}${fmt(Math.abs(r.delta))}</div>
+    <div class="s" style="margin-bottom:22px">from ${fmt(r.start)} to ${fmt(r.end)} · peak <span class="r">${fmt(r.peak)}</span></div>
+    ${bars(r)}
+    ${r.best ? `<div class="s" style="margin-top:20px;font-size:15px"><span class="r">${MONTHS[r.best.m]}</span> was your best month, ${r.best.gain >= 0 ? '+' : ''}${fmt(r.best.gain)}.</div>` : ''}`
+    : `<div class="h" style="font-size:36px;margin-top:24px">No rated games this year</div>`}
+    ${edFoot(1)}</div>`; },
+  s => { const o = s.white || s.black; return `<div class="card ed">
+    <div class="mast"><span>Repertoire</span><span>${s.white ? 'White' : 'Black'}</span></div>
+    ${o ? `<div class="mono" style="margin:28px 0 10px;color:#5F5E5A">${esc(o.line)}</div>
+    <div class="h" style="font-size:50px">${esc(o.name)}</div>
+    <div class="s" style="margin:8px 0 26px">your weapon of choice, ${fmt(o.n)} times</div>
+    <div style="display:flex;align-items:baseline;gap:6px"><span class="h r" style="font-size:72px">${Math.round(o.pw * 100)}</span><span class="s">% won</span></div>
+    ${s.white && s.black ? `<div style="border-top:1px solid #1A1A18;margin-top:20px;padding-top:14px">
+      <div class="s">With black</div><div class="h" style="font-size:28px;margin:4px 0">${esc(s.black.name)}</div>
+      <div class="mono" style="color:#5F5E5A">${esc(s.black.line)}</div></div>` : ''}` : '<div class="h" style="font-size:36px;margin-top:24px">No opening data</div>'}
+    ${edFoot(2)}</div>`; },
+  s => { const c = s.scalp, nm = s.nemesis; return `<div class="card ed">
+    <div class="mast"><span>Headline</span><span>${c ? dateTxt(c.date) : ''}</span></div>
+    ${c ? `<div class="h" style="font-size:40px;margin:24px 0 12px">${c.diff > 0 ? 'Underdog topples' : 'Victory over'} a <span class="r">${fmt(c.oppRating)}</span></div>
+    <div class="s" style="margin-bottom:18px">${c.diff > 0 ? `Outrated by ${fmt(c.diff)}, ` : ''}@${esc(s.user)} beats @${esc(c.opp)} ${c.how} in ${c.moves} moves.</div>
+    <div class="mono" style="background:#1A1A18;color:#F4EFE3;padding:14px 16px;border-radius:4px;line-height:1.8;font-size:15px">${c.finale.map(esc).join('<br>')} <span style="color:#F09595">${c.result}</span></div>`
+    : `<div class="h" style="font-size:36px;margin-top:24px">No rated wins to report</div>`}
+    ${nm || s.rival ? `<div style="border-top:1px solid #1A1A18;margin-top:22px;padding-top:12px">
+      <div class="s">${nm ? 'Also reported: the nemesis' : 'Also reported: the rival'}</div>
+      <div class="h" style="font-size:26px;margin-top:4px">@${esc((nm || s.rival).opp)}${nm ? `, ${nm.l}–${nm.w}` : `, ${s.rival.n} games`}</div></div>` : ''}
+    ${edFoot(3)}</div>`; },
+  s => `<div class="card ed inv">
+    <div class="mast"><span>Profile</span><span>Persona</span></div>
+    <div style="margin:auto 0">
+      <div class="s" style="color:#B4B2A9;font-size:16px">You are</div>
+      <div class="h" style="font-size:66px;margin:8px 0 22px">${esc(s.persona.title.split(' ')[0])}<br><i style="color:#F09595">${esc(s.persona.title.split(' ').slice(1).join(' '))}</i></div>
+      <div style="font-size:17px;line-height:1.55;color:#D3D1C7">${esc(s.persona.desc)}</div>
+      ${s.persona.tags.length ? `<div class="mono" style="margin-top:18px;color:#B4B2A9">${s.persona.tags.map(esc).join(' · ')}</div>` : ''}
+    </div>
+    ${edFoot(4)}</div>`,
+  s => `<div class="card ed">
+    <div class="mast"><span>Scoresheet</span><span>${s.year}</span></div>
+    <div style="display:flex;align-items:center;gap:12px;margin:22px 0 14px">${avatarHTML(s, 46, '#1A1A18', '#F4EFE3')}<div class="h" style="font-size:30px">@${esc(s.user)}</div></div>
+    <div class="ln"><span>Games</span><span>${fmt(s.games)}</span></div>
+    <div class="ln"><span>Result</span><span class="mono">${fmt(s.wins)} · ${fmt(s.draws)} · ${fmt(s.losses)}</span></div>
+    <div class="ln"><span>Peak ${s.rating ? esc(s.rating.cls) : 'rating'}</span><span class="r">${s.rating ? fmt(s.rating.peak) : '—'}</span></div>
+    <div class="ln"><span>Opening</span><span>${esc((s.white || s.black || {}).name || '—')}</span></div>
+    <div class="ln"><span>${s.nemesis ? 'Nemesis' : 'Rival'}</span><span>@${esc((s.nemesis || s.rival || {}).opp || '—')}</span></div>
+    <div class="ln"><span>Persona</span><span>${esc(s.persona.title.replace(/^The /, ''))}</span></div>
+    <div style="display:flex;justify-content:space-between;margin-top:30px;font-size:13px;color:#5F5E5A;font-family:Fraunces,serif;font-style:italic">
+      <span style="border-top:1px solid #1A1A18;padding-top:5px;width:45%">Signed</span><span style="border-top:1px solid #1A1A18;padding-top:5px;width:45%">Witness</span></div>
+    ${edFoot(5)}</div>`,
+];
+
+/* ---------- retro pixel theme ---------- */
+const SPRITES = {
+  knight: ['....XX....', '...XXXX...', '..XXXXXX..', '.XXXOXXXX.', 'XXXXXXXXX.', 'XXXX.XXXX.', '....XXXX..', '...XXXXX..', '..XXXXXX..', '..XXXXXX..', '.XXXXXXXX.', 'XXXXXXXXXX'],
+  crown: ['X...XX...X', 'XX..XX..XX', 'XXX.XX.XXX', 'XXXXXXXXXX', 'XXOXXXXOXX', 'XXXXXXXXXX', '.XXXXXXXX.'],
+  moon: ['...XXXX.', '..XXX...', '.XXX....', '.XXX....', 'XXX.....', 'XXX.....', 'XXX.....', '.XXX....', '.XXX...X', '..XXXXXX', '...XXXX.'],
+  trophy: ['XXXXXXXX', 'X.XXXX.X', 'X.XXXX.X', '.XXXXXX.', '..XXXX..', '...XX...', '...XX...', '..XXXX..', '.XXXXXX.'],
+  sun: ['X...X...X', '.X..X..X.', '...XXX...', '..XXXXX..', 'XXXXXXXXX', '..XXXXX..', '...XXX...', '.X..X..X.', 'X...X...X'],
+  bolt: ['....XXX', '...XXX.', '..XXX..', '.XXXXXX', '...XXX.', '..XXX..', '.XXX...', 'XXX....', 'XX.....'],
+  flag: ['XXXXXXX', 'XOXXXXX', 'XXXXX..', 'X......', 'X......', 'X......', 'X......', 'X......'],
+  sword: ['......XX', '.....XXX', '....XXX.', '...XXX..', 'X.XXX...', '.XXX....', '.XX.....', 'X.X.....'],
+};
+function sprite(name, color, w, mt = 16) {
+  const m = SPRITES[name] || SPRITES.knight, rows = m.length, cols = m[0].length, h = Math.round(w * rows / cols);
+  let o = '';
+  m.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') o += `<rect x="${x}" y="${y}" width="1" height="1" fill="${ch === 'O' ? '#0F0F1B' : color}"/>`; }));
+  return `<svg viewBox="0 0 ${cols} ${rows}" width="${w}" height="${h}" shape-rendering="crispEdges" style="display:block;margin:${mt}px auto 12px">${o}</svg>`;
+}
+const PERSONA_SPRITE = { 'night owl': 'moon', 'early bird': 'sun', 'bullet gremlin': 'bolt', 'flag hunter': 'flag', 'executioner': 'sword', 'weekend warrior': 'crown' };
+const pips = v => { const k = Math.max(0, Math.min(6, Math.round(v * 6))); return '■'.repeat(k) + '□'.repeat(6 - k); };
+const pxFoot = i => `<div class="foot"><span>${i + 1}/6</span><span>MY CHESS RECAP</span></div>`;
+function pxBoard() {
+  let sq = '';
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if ((r + c) % 2) sq += `<rect x="${c}" y="${r}" width="1" height="1" fill="#3B6D11"/>`;
+  return `<svg viewBox="0 0 8 8" width="210" height="210" shape-rendering="crispEdges" style="display:block;margin:16px auto 14px"><rect width="8" height="8" fill="#97C459"/>${sq}<rect x="4" y="6" width="1" height="1" fill="#F4EFE3"/><rect x="4" y="4" width="1" height="1" fill="#0F0F1B"/><rect x="2" y="3" width="1" height="1" fill="#E24B4A"/></svg>`;
+}
+function pxBars(r) {
+  const vs = r.months.filter(v => v != null);
+  if (!vs.length) return '';
+  const hi = Math.max(...vs), lo0 = Math.min(...vs), lo = lo0 - (hi - lo0 || 50) * 0.4;
+  let o = '';
+  r.months.forEach((v, m) => {
+    if (v == null) return;
+    const h = Math.max(1, Math.round(((v - lo) / (hi - lo)) * 28));
+    o += `<rect x="${m * 4}" y="${30 - h}" width="3" height="${h}" fill="${r.best && r.best.m === m ? '#FAC775' : '#7F77DD'}"/>`;
+  });
+  return `<svg viewBox="0 0 48 30" width="320" height="200" shape-rendering="crispEdges" style="display:block">${o}</svg>`;
+}
+const RETRO = [
+  s => `<div class="card px" style="background:#0F380F;color:#9BBC0F">
+    <div class="p2 c" style="margin-top:8px">PLAYER 1</div>
+    ${s.avatar ? `<img src="${s.avatar}" style="width:96px;height:96px;display:block;margin:18px auto 12px;image-rendering:pixelated;border:5px solid #9BBC0F">` : sprite('knight', '#9BBC0F', 100, 20)}
+    <div class="c" style="font-size:34px">@${esc(s.user)}</div>
+    <div class="c dim" style="margin-bottom:16px">${s.year} save file</div>
+    <div class="box" style="line-height:1.3">
+      <div class="kv"><span>GAMES</span><span>${s.games}</span></div>
+      <div class="kv"><span>HOURS</span><span>${Math.round(s.hours)}</span></div>
+      <div class="kv"><span>MOVES</span><span>${s.moves}</span></div>
+      <div class="kv"><span>COMBO</span><span>x${s.streak}</span></div>
+    </div>
+    <div class="p2 c" style="margin-top:18px">▶ PRESS START</div>
+    ${pxFoot(0)}</div>`,
+  s => { const r = s.rating; return `<div class="card px" style="background:#1B1440;color:#F4EFE3">
+    ${r ? `<div class="p2" style="color:#FAC775;margin-top:6px">${r.delta >= 0 ? 'LEVEL UP!' : 'LEVEL DOWN'}</div>
+    <div class="dim" style="margin:6px 0 10px">${esc(r.cls)} rating</div>
+    <div style="font-family:'Press Start 2P';font-size:40px;color:${r.delta >= 0 ? '#97C459' : '#E24B4A'}">${r.delta >= 0 ? '+' : '-'}${Math.abs(r.delta)}</div>
+    <div style="margin:10px 0 14px">LV ${r.start} &gt; ${r.end}</div>
+    ${pxBars(r)}
+    <div style="margin-top:12px">HI-SCORE <span style="color:#FAC775">${r.peak}</span></div>
+    ${r.best ? `<div class="dim">best month: ${MON3[r.best.m].toUpperCase()} ${r.best.gain >= 0 ? '+' : ''}${r.best.gain}</div>` : ''}`
+    : `<div class="p2" style="margin-top:6px">NO RATED GAMES</div>`}
+    ${pxFoot(1)}</div>`; },
+  s => { const o = s.white || s.black; return `<div class="card px" style="background:#F4EFE3;color:#0F0F1B;outline-color:#0F0F1B">
+    <div class="p2" style="margin-top:6px">FAV MOVE</div>
+    ${o ? `${pxBoard()}
+    <div style="font-size:36px;line-height:1">${esc(o.name.toUpperCase())}</div>
+    <div class="dim" style="font-size:23px;margin:6px 0 14px">${esc(o.line)}</div>
+    <div>WIN RATE</div>
+    <div class="hp"><i style="width:${o.pw * 100}%;background:#3B6D11"></i></div>
+    <div style="margin-top:4px">${Math.round(o.pw * 100)}% · ${o.n} runs as ${s.white ? 'white' : 'black'}</div>` : '<div style="margin-top:20px">NO DATA</div>'}
+    ${pxFoot(2)}</div>`; },
+  s => { const nm = s.nemesis, rv = nm || s.rival, c = s.scalp; const bossShare = rv && (rv.w + rv.l) ? rv.l / (rv.w + rv.l) : .5; return `<div class="card px" style="background:#4A1B0C;color:#FAEEDA">
+    <div class="p2 c" style="color:#E24B4A;margin-top:6px">WARNING!</div>
+    <div class="p2 c">${nm ? 'BOSS FIGHT' : 'RIVAL BATTLE'}</div>
+    ${sprite('crown', '#FAC775', 100, 18)}
+    ${rv ? `<div class="c" style="font-size:32px">@${esc(rv.opp)}</div>
+    <div style="font-size:23px;margin-top:10px">${nm ? 'BOSS' : 'RIVAL'} HP</div>
+    <div class="hp"><i style="width:${bossShare * 100}%;background:#E24B4A"></i></div>
+    <div style="font-size:23px;margin-top:8px">YOU</div>
+    <div class="hp"><i style="width:${(1 - bossShare) * 100}%;background:#97C459"></i></div>
+    <div style="margin:8px 0 14px">record ${rv.w}-${rv.l}${rv.d ? '-' + rv.d : ''}</div>` : ''}
+    ${c ? `<div class="box" style="border-color:#FAC775;color:#FAC775;line-height:1.2">BONUS STAGE<br>beat a ${c.oppRating}${c.diff > 0 ? ` · +${c.diff} pts` : ''}</div>` : ''}
+    ${pxFoot(3)}</div>`; },
+  s => { const key = s.persona.title.replace(/^The /, '').toLowerCase(), a = s.attrs || { spd: 0, atk: 0, def: 0, will: 0 }; return `<div class="card px" style="background:#26215C;color:#EEEDFE">
+    <div class="p2" style="margin-top:6px">CLASS</div>
+    ${sprite(PERSONA_SPRITE[key] || 'knight', '#FAC775', 96, 22)}
+    <div class="p2 c" style="color:#FAC775">${esc(key.toUpperCase())}</div>
+    <div class="c" style="font-size:24px;margin:10px 0 18px;opacity:.85">${esc(s.persona.desc.split('. ')[0].replace(/\.$/, ''))}</div>
+    <div style="line-height:1.25">
+      <div class="kv"><span>SPD</span><span>${pips(a.spd)}</span></div>
+      <div class="kv"><span>ATK</span><span>${pips(a.atk)}</span></div>
+      <div class="kv"><span>DEF</span><span>${pips(a.def)}</span></div>
+      <div class="kv"><span>WILL</span><span>${pips(a.will)}</span></div>
+    </div>
+    ${s.persona.tags.length ? `<div style="font-size:24px;margin-top:14px;opacity:.85">perk: ${esc(s.persona.tags.join(', ').toLowerCase())}</div>` : ''}
+    ${pxFoot(4)}</div>`; },
+  s => `<div class="card px" style="background:#0F0F1B;color:#F4EFE3">
+    <div class="p2 c" style="color:#E24B4A;margin-top:6px">GAME OVER</div>
+    <div class="c dim" style="margin-bottom:4px">${s.year} high scores</div>
+    ${sprite('trophy', '#FAC775', 80, 10)}
+    <div style="line-height:1.3">
+      <div class="kv"><span>PLAYER</span><span>${esc(s.user)}</span></div>
+      <div class="kv"><span>GAMES</span><span style="color:#FAC775">${s.games}</span></div>
+      <div class="kv"><span>PEAK</span><span style="color:#97C459">${s.rating ? s.rating.peak : '-'}</span></div>
+      <div class="kv"><span>WIN%</span><span>${Math.round(s.winRate * 100)}</span></div>
+      <div class="kv"><span>COMBO</span><span>x${s.streak}</span></div>
+      <div class="kv"><span>${s.nemesis ? 'BOSS' : 'RIVAL'}</span><span>${esc((s.nemesis || s.rival || {}).opp || '-')}</span></div>
+    </div>
+    <div class="p2 c" style="margin-top:16px">CONTINUE? ${String(s.year + 1).slice(-1)}</div>
+    ${pxFoot(5)}</div>`,
+];
+
+/* ---------- calendar, badges, XP ---------- */
+function calInfo(cal, year) {
+  const months = cal.map(r => r.reduce((a, b) => a + b, 0));
+  let days = 0, best = { m: 0, d: 1, n: 0 }, run = 0, maxRun = 0;
+  for (let m = 0; m < 12; m++) {
+    const dim = new Date(year, m + 1, 0).getDate();
+    for (let d = 0; d < dim; d++) {
+      const n = cal[m][d];
+      if (n) { days++; run++; maxRun = Math.max(maxRun, run); if (n > best.n) best = { m, d: d + 1, n }; } else run = 0;
+    }
+  }
+  return { months, days, best, maxRun, busiestMonth: months.indexOf(Math.max(...months)) };
+}
+const BADGES = [
+  { card: 'year', icon: '∞', name: 'Marathoner', desc: 'Played 1,000+ games', test: s => s.games >= 1000 },
+  { card: 'year', icon: 'C', name: 'Centurion', desc: '100+ games in one month', test: (s, c) => Math.max(...c.months) >= 100 },
+  { card: 'heat', icon: '◆', name: 'Devotee', desc: 'Played on 150+ days', test: (s, c) => c.days >= 150 },
+  { card: 'heat', icon: '≡', name: 'Unbroken', desc: '14+ days in a row', test: (s, c) => c.maxRun >= 14 },
+  { card: 'heat', icon: '☾', name: 'Night shift', desc: '50+ games after midnight', test: s => s.extra.nightN >= 50 },
+  { card: 'heat', icon: '☀︎', name: 'Early riser', desc: '50+ games before 8 am', test: s => s.extra.earlyN >= 50 },
+  { card: 'rating', icon: '▲', name: 'Climber', desc: 'Gained 100+ rating', test: s => s.rating && s.rating.delta >= 100 },
+  { card: 'rating', icon: '★', name: 'Peak form', desc: 'Hit your peak in Q4', test: s => s.rating && s.rating.peakMonth >= 9 },
+  { card: 'opening', icon: '♝', name: 'Specialist', desc: 'One opening 100+ times', test: s => (s.white && s.white.n >= 100) || (s.black && s.black.n >= 100) },
+  { card: 'scalp', icon: '♚', name: 'Giant slayer', desc: 'Beat someone 300+ higher', test: s => s.scalp && s.scalp.diff >= 300 },
+  { card: 'scalp', icon: '⚔︎', name: 'Rivalry', desc: '10+ games vs one player', test: s => s.rival && s.rival.n >= 10 },
+  { card: 'scalp', icon: '⚡︎', name: 'Speed mate', desc: 'Mate in under 15 moves', test: s => s.extra.quickMate },
+  { card: 'scalp', icon: '⧗', name: 'Endurance', desc: 'A game of 80+ moves', test: s => s.extra.longGame },
+  { card: 'persona', icon: '➶', name: 'Bullet train', desc: '500+ bullet games', test: s => s.extra.bulletN >= 500 },
+  { card: 'persona', icon: '♨︎', name: 'On fire', desc: '10+ win streak', test: s => s.streak >= 10 },
+  { card: 'persona', icon: '♛', name: 'Mate maker', desc: '100+ checkmates', test: s => s.mates >= 100 },
+];
+function badgesOf(s) { const c = calInfo(s.cal, s.year); return BADGES.map(b => ({ ...b, earned: !!b.test(s, c) })); }
+const XP_PER_LV = 300;
+const xpOf = s => badgesOf(s).filter(b => b.earned).length * 100 + (s.bonus || 0);
+const lvOf = xp => 1 + Math.floor(xp / XP_PER_LV);
+
+/* ---------- heatmap card ---------- */
+const HEAT = {
+  bold: { bg: '#04342C', fg: '#E1F5EE', mute: '#9FE1CB', acc: '#FAC775', ramp: ['#0A4A3D', '#0F6E56', '#1D9E75', '#5DCAA5', '#E1F5EE'] },
+  ed: { bg: '#F4EFE3', fg: '#1A1A18', mute: '#5F5E5A', acc: '#A32D2D', ramp: ['#E3DCCB', '#B4B2A9', '#888780', '#444441', '#1A1A18'] },
+  px: { bg: '#0F380F', fg: '#9BBC0F', mute: '#8BAC0F', acc: '#F4EFE3', ramp: ['#24562A', '#5A8A1A', '#8BAC0F', '#B5D33A', '#E6F59A'] },
+};
+function heatSVG(s, P, c) {
+  const max = c.best.n || 1, sx = 9.2, x0 = 18;
+  let o = '';
+  'JFMAMJJASOND'.split('').forEach((L, m) => {
+    o += `<text x="2" y="${m * 10 + 8}" font-size="8" fill="${P.mute}" font-family="Inter,sans-serif">${L}</text>`;
+    const dim = new Date(s.year, m + 1, 0).getDate();
+    for (let d = 0; d < dim; d++) {
+      const n = s.cal[m][d], lv = n ? 1 + Math.min(3, Math.floor((n / max) * 4)) : 0;
+      const isBest = m === c.best.m && d + 1 === c.best.d && n;
+      o += `<rect x="${x0 + d * sx}" y="${m * 10}" width="8" height="8" rx="${theme === 'px' ? 0 : 1.5}" fill="${isBest ? P.acc : P.ramp[lv]}"/>`;
+    }
+  });
+  return `<svg viewBox="0 0 306 120" width="306" height="120" style="display:block;margin:4px 0 0">${o}</svg>`;
+}
+function heatCard(s, t) {
+  const P = HEAT[t], c = calInfo(s.cal, s.year), b = c.best, bestTxt = `${MON3[b.m]} ${b.d} · ${b.n} games`;
+  const rows = [['Busiest day', bestTxt], ['Longest run', `${c.maxRun} days in a row`], ['Busiest month', MONTHS[c.busiestMonth]]];
+  if (t === 'ed') return `<div class="card ed">
+    <div class="mast"><span>Calendar</span><span>${s.year}</span></div>
+    <div class="h" style="font-size:42px;margin:22px 0 6px"><i>${c.days}</i> days at the board</div>
+    <div class="s" style="margin-bottom:18px">every square is a day; darker means more games</div>
+    ${heatSVG(s, P, c)}
+    <div style="margin-top:18px">${rows.map(([k, v]) => `<div class="ln"><span>${k}</span><span${k === 'Busiest day' ? ' class="r"' : ''}>${esc(v)}</span></div>`).join('')}</div>
+    <div class="foot"><span>p</span><span>${BRAND}</span></div></div>`;
+  if (t === 'px') return `<div class="card px" style="background:${P.bg};color:${P.fg}">
+    <div class="p2" style="margin-top:6px">WORLD MAP</div>
+    <div style="margin:8px 0 14px">${c.days} DAYS PLAYED</div>
+    ${heatSVG(s, P, c)}
+    <div class="box" style="margin-top:18px;line-height:1.25">${rows.map(([k, v]) => `<div>${k.toUpperCase()}</div><div style="color:#C4E04A;margin-bottom:4px">${esc(v)}</div>`).join('')}</div>
+    <div class="foot"><span>p</span><span>MY CHESS RECAP</span></div></div>`;
+  return `<div class="card bold" style="background:${P.bg};color:${P.fg}">
+    <div class="k">Your year, day by day</div>
+    <div class="t" style="margin:18px 0 18px">${c.days} days<br>at the board</div>
+    ${heatSVG(s, P, c)}
+    <div style="margin-top:22px">${rows.map(([k, v]) => `<div class="row"><span style="opacity:.8">${k}</span><span style="font-weight:700${k === 'Busiest day' ? ';color:' + P.acc : ''}">${esc(v)}</span></div>`).join('')}</div>
+    <div class="foot"><span>p</span><span>${BRAND}</span></div></div>`;
+}
+
+/* ---------- trophy card ---------- */
+function trophyCard(s, t) {
+  const bs = badgesOf(s), got = bs.filter(b => b.earned), xp = xpOf(s), lv = lvOf(xp), pct = (xp % XP_PER_LV) / XP_PER_LV * 100;
+  const shown = got.slice(0, 12), more = got.length - shown.length;
+  if (t === 'ed') return `<div class="card ed">
+    <div class="mast"><span>Honours</span><span>Level ${lv}</span></div>
+    <div class="h" style="font-size:44px;margin:22px 0 4px">${got.length} of ${bs.length} <i>honours</i></div>
+    <div class="s" style="margin-bottom:12px">${fmt(xp)} XP · level ${lv}</div>
+    ${got.slice(0, 7).map(b => `<div class="ln"><span><span class="r" style="display:inline-block;width:22px">${b.icon}</span>${esc(b.name)}</span><span class="s" style="font-size:12px">${esc(b.desc)}</span></div>`).join('') || '<div class="s">No honours this year. Next year is yours.</div>'}
+    ${got.length > 7 ? `<div class="s" style="margin-top:8px">and ${got.length - 7} more</div>` : ''}
+    <div class="foot"><span>p</span><span>${BRAND}</span></div></div>`;
+  const px = t === 'px', P = px ? { bg: '#1B1440', fg: '#EEEDFE', acc: '#FAC775', tile: '#2E2566' } : { bg: '#412402', fg: '#FAEEDA', acc: '#FAC775', tile: '#633806' };
+  return `<div class="card ${px ? 'px' : 'bold'}" style="background:${P.bg};color:${P.fg}">
+    ${px ? `<div class="p2" style="margin-top:6px">TROPHY ROOM</div>` : `<div class="k">Trophy case</div>`}
+    <div style="display:flex;align-items:baseline;justify-content:space-between;margin:${px ? 12 : 18}px 0 8px">
+      <span style="${px ? "font-family:'Press Start 2P';font-size:26px" : 'font-size:44px;font-weight:700'};color:${P.acc}">LV ${lv}</span>
+      <span style="font-size:${px ? 24 : 15}px;opacity:.8">${fmt(xp)} XP</span></div>
+    <div style="height:${px ? 18 : 10}px;border-radius:${px ? 0 : 5}px;${px ? 'border:4px solid ' + P.fg + ';' : 'background:rgba(255,255,255,.15);'}overflow:hidden;margin-bottom:8px"><div style="width:${pct}%;height:100%;background:${P.acc}"></div></div>
+    <div style="font-size:${px ? 24 : 14}px;opacity:.85;margin-bottom:14px">${got.length} of ${bs.length} badges earned</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+      ${shown.map(b => `<div style="background:${P.tile};border-radius:${px ? 0 : 12}px;padding:10px 4px;text-align:center;${px ? 'border:3px solid ' + P.acc : ''}">
+        <div style="font-size:30px;line-height:1.1;color:${P.acc}">${b.icon}</div>
+        <div style="font-size:${px ? 18 : 11.5}px;font-weight:${px ? 400 : 700};line-height:1.15;margin-top:4px">${esc(b.name)}</div></div>`).join('')}
+    </div>
+    ${more > 0 ? `<div style="font-size:${px ? 22 : 13}px;opacity:.8;margin-top:8px;text-align:center">+${more} more</div>` : ''}
+    ${!got.length ? `<div style="font-size:16px;opacity:.85">No badges yet. Next year is yours.</div>` : ''}
+    <div class="foot"><span>p</span><span>${px ? 'MY CHESS RECAP' : BRAND}</span></div></div>`;
+}
+
+/* ---------- versus card ---------- */
+function vsCard(s, f, t) {
+  const peak = x => x.rating ? x.rating.peak : 0;
+  const rows = [
+    ['Games', s.games, f.games, fmt], ['Peak', peak(s), peak(f), fmt], ['Win %', Math.round(s.winRate * 100), Math.round(f.winRate * 100), v => v + '%'],
+    ['Streak', s.streak, f.streak, String], ['Hours', Math.round(s.hours), Math.round(f.hours), fmt], ['Mates', s.mates, f.mates, fmt],
+  ];
+  let a = 0, b = 0;
+  rows.forEach(r => { if (r[1] > r[2]) a++; else if (r[2] > r[1]) b++; });
+  const h = (s.h2h || {})[f.user.toLowerCase()];
+  const winner = a === b ? 'It’s a draw' : `@${esc(a > b ? s.user : f.user)} wins`;
+  const P = t === 'ed' ? { bg: '#F4EFE3', fg: '#1A1A18', acc: '#A32D2D', dim: '#888780', line: '1px dotted #888780' }
+    : t === 'px' ? { bg: '#4A1B0C', fg: '#FAEEDA', acc: '#FAC775', dim: '#C9A27A', line: '3px solid rgba(250,238,218,.25)' }
+    : { bg: '#042C53', fg: '#E6F1FB', acc: '#FAC775', dim: '#85B7EB', line: '1px solid rgba(255,255,255,.14)' };
+  const big = t === 'px' ? "font-family:'Press Start 2P';font-size:15px" : t === 'ed' ? 'font-family:Fraunces,serif;font-size:24px;font-weight:500' : 'font-size:24px;font-weight:700';
+  const av = x => avatarHTML(x, 58, P.acc, P.bg);
+  return `<div class="card ${t === 'ed' ? 'ed' : t === 'px' ? 'px' : 'bold'}" style="background:${P.bg};color:${P.fg}">
+    ${t === 'ed' ? `<div class="mast"><span>Head to head</span><span>${s.year}</span></div>` : t === 'px' ? `<div class="p2 c" style="margin-top:6px;color:#E24B4A">VERSUS MODE</div>` : `<div class="k">${s.year} showdown</div>`}
+    <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:18px 0 10px">
+      <div style="text-align:left">${av(s)}<div style="font-size:${t === 'px' ? 22 : 14}px;margin-top:6px;font-weight:600">@${esc(s.user)}</div></div>
+      <div style="${t === 'px' ? "font-family:'Press Start 2P';font-size:26px" : t === 'ed' ? 'font-family:Fraunces,serif;font-style:italic;font-size:44px' : 'font-size:40px;font-weight:700'};color:${P.acc}">VS</div>
+      <div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end">${av(f)}<div style="font-size:${t === 'px' ? 22 : 14}px;margin-top:6px;font-weight:600">@${esc(f.user)}</div></div>
+    </div>
+    ${rows.map(([lab, x, y, fm], k) => `<div class="vsrow" style="--k:${k};border-bottom:${P.line}">
+      <span class="l" style="${big};color:${x > y ? P.acc : P.fg};opacity:${x >= y ? 1 : .55}">${x > y ? '◀ ' : ''}${fm(x)}</span>
+      <span class="m">${lab}</span>
+      <span class="r" style="${big};color:${y > x ? P.acc : P.fg};opacity:${y >= x ? 1 : .55}">${fm(y)}${y > x ? ' ▶' : ''}</span></div>`).join('')}
+    <div class="vswin" style="text-align:center;margin-top:16px">
+      <div style="${t === 'px' ? "font-family:'Press Start 2P';font-size:14px" : t === 'ed' ? 'font-family:Fraunces,serif;font-size:28px' : 'font-size:26px;font-weight:700'};color:${P.acc}">${winner} ${Math.max(a, b)}–${Math.min(a, b)}</div>
+      ${h ? `<div style="font-size:${t === 'px' ? 22 : 14}px;opacity:.85;margin-top:4px">Head-to-head this year: ${h.w}–${h.l}${h.d ? '–' + h.d : ''}</div>` : ''}
+    </div>
+    <div class="foot"><span>VS</span><span>${t === 'px' ? 'MY CHESS RECAP' : BRAND}</span></div></div>`;
+}
+
+/* ---------- card order + page numbers ---------- */
+const KEYS = ['year', 'heat', 'rating', 'opening', 'scalp', 'persona', 'summary', 'trophy'];
+function cardsFor(t) {
+  const base = { bold: BOLD, ed: ED, px: RETRO }[t];
+  return [base[0], s => heatCard(s, t), base[1], base[2], base[3], base[4], base[5], s => trophyCard(s, t)];
+}
+const ROMAN8 = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii'];
+function pageify(html, i, t) {
+  const n = KEYS.length, label = t === 'ed' ? ROMAN8[i] : t === 'px' ? `${i + 1}/${n}` : `${i + 1} / ${n}`;
+  return html.replace(/<div class="foot"><span>[^<]*<\/span>/, `<div class="foot"><span>${label}</span>`);
+}
+const cardHTML = (i, t = theme) => pageify(cardsFor(t)[i](stats), i, t);
+
+/* ---------- render + export ---------- */
+function render() {
+  const main = $('#cards');
+  if (!stats) { main.innerHTML = ''; return; }
+  const html = KEYS.map((_, i) => cardHTML(i));
+  if (stats.friend) html.push(vsCard(stats, stats.friend, theme));
+  main.innerHTML = html.map((h, i) => `<div class="slot"><div class="cardwrap" data-i="${i}">${h}</div>
+    <div class="acts"><button data-dl="${i}">Download</button><button data-sh="${i}">Share</button></div></div>`).join('');
+  $('#tb').style.display = 'block';
+}
+async function cardPNG(i) {
+  const el = document.querySelector(`.cardwrap[data-i="${i}"] .card`);
+  await document.fonts.ready;
+  return htmlToImage.toPng(el, { pixelRatio: 3, cacheBust: true });
+}
+const fname = i => i >= KEYS.length ? `${stats.user}-vs-${stats.friend.user}-${stats.year}.png` : `${stats.user}-${stats.year}-recap-${i + 1}.png`;
+function download(url, name) { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+async function toFile(url, name) { const b = await (await fetch(url)).blob(); return new File([b], name, { type: 'image/png' }); }
+async function share(idxs) {
+  const urls = await Promise.all(idxs.map(cardPNG));
+  const files = await Promise.all(urls.map((u, k) => toFile(u, fname(idxs[k]))));
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files, title: `My ${stats.year} chess recap` }); } catch (e) { if (e.name !== 'AbortError') throw e; }
+  } else {
+    urls.forEach((u, k) => download(u, fname(idxs[k])));
+    status('Sharing isn’t supported in this browser, so the images were downloaded instead.');
+  }
+}
+async function withBusy(btn, fn) {
+  const t = btn.textContent; btn.disabled = true; btn.textContent = 'Working…';
+  try { await fn(); } catch (e) { console.error(e); status('Couldn’t export the image. ' + (e.message || ''), true); }
+  finally { btn.disabled = false; btn.textContent = t; }
+}
+$('#cards').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.dl) withBusy(b, async () => download(await cardPNG(+b.dataset.dl), fname(+b.dataset.dl)));
+  if (b.dataset.sh) withBusy(b, () => share([+b.dataset.sh]));
+});
+const allIdx = () => [...document.querySelectorAll('.cardwrap')].map(el => +el.dataset.i);
+$('#dlall').onclick = e => withBusy(e.target, async () => { for (const i of allIdx()) { download(await cardPNG(i), fname(i)); await sleep(300); } });
+$('#shareall').onclick = e => withBusy(e.target, () => share(allIdx()));
+
+/* ---------- sound (synthesized, no files) ---------- */
+let AC = null, muted = false;
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch { } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function tone(f, at, dur, type = 'sine', vol = .12) {
+  const a = audio(); if (!a || muted) return;
+  const t0 = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + .012); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+  o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + dur + .05);
+}
+function knock(at = 0, pitch = 1) {
+  const a = audio(); if (!a || muted) return;
+  const t0 = a.currentTime + at, len = Math.floor(a.sampleRate * .06), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+  const src = a.createBufferSource(), bp = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 900 * pitch; bp.Q.value = 3; g.gain.value = .9;
+  src.connect(bp).connect(g).connect(a.destination); src.start(t0);
+}
+const seq = (notes, step, type, vol) => notes.forEach((f, k) => tone(f, k * step, step * 2.2, type, vol));
+const SFX = {
+  move: () => knock(0, 1), capture: () => { knock(0, .8); knock(.05, 1.3); },
+  good: () => seq([659, 988], .09, 'triangle', .14), bad: () => seq([220, 165], .11, 'square', .05),
+  unlock: () => seq([523, 659, 784, 1047], .07, 'triangle', .12), badge: () => seq([1047, 1319, 1568], .06, 'sine', .1),
+  level: () => seq([523, 659, 784, 1047, 1319, 1568], .07, 'square', .06), tick: () => tone(1400, 0, .04, 'square', .04),
+  win: () => seq([523, 659, 784, 1047, 784, 1047, 1319], .11, 'triangle', .14),
+};
+
+/* ---------- confetti ---------- */
+const conf = { parts: [], raf: 0 };
+function confetti(n = 120, spread = 1) {
+  const cv = $('#sconf'), ctx = cv.getContext('2d'), dpr = devicePixelRatio || 1;
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  const r = $('#sfit').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height * .35;
+  const cols = ['#FAC775', '#E24B4A', '#97C459', '#85B7EB', '#ED93B1', '#F4EFE3', getComputedStyle(document.body).getPropertyValue('--bd')];
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = (4 + Math.random() * 9) * spread;
+    conf.parts.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6, w: 6 + Math.random() * 6, h: 4 + Math.random() * 6, rot: Math.random() * 6, vr: (Math.random() - .5) * .4, c: cols[i % cols.length], life: 90 + Math.random() * 50, sq: Math.random() < .5 });
+  }
+  if (conf.raf) return;
+  const step = () => {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, innerWidth, innerHeight);
+    conf.parts = conf.parts.filter(p => p.life-- > 0 && p.y < innerHeight + 20);
+    for (const p of conf.parts) {
+      p.vy += .32; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = Math.min(1, p.life / 30); ctx.fillStyle = p.c;
+      p.sq ? ctx.fillRect(-p.w / 2, -p.w / 2, p.w, p.w) : ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+    }
+    conf.raf = conf.parts.length ? requestAnimationFrame(step) : 0;
+    if (!conf.raf) ctx.clearRect(0, 0, innerWidth, innerHeight);
+  };
+  conf.raf = requestAnimationFrame(step);
+}
+
+/* ---------- story plan ---------- */
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function numberDecoys(v) {
+  const nice = x => x >= 1000 ? Math.round(x / 50) * 50 : x >= 100 ? Math.round(x / 10) * 10 : Math.max(1, Math.round(x));
+  const out = new Set();
+  for (const m of shuffle([0.4, 0.6, 1.6, 2.3, 3])) { const d = nice(v * m); if (d !== v) out.add(d); if (out.size === 3) break; }
+  let k = 1; while (out.size < 3) { out.add(v + k * 7); k++; }
+  return [...out];
+}
+function preparePuzzle(p) {
+  if (!window.Chess || !p) return null;
+  const ch = new Chess();
+  for (let k = 0; k < p.sans.length - 1; k++) if (!ch.move(p.sans[k], { sloppy: true })) return null;
+  const fen = ch.fen();
+  if ((ch.turn() === 'w') !== (p.color === 'w')) return null;
+  const last = ch.move(p.sans[p.sans.length - 1], { sloppy: true });
+  if (!last) return null;
+  return { ...p, fen, answer: last.san, from: last.from, to: last.to, mate: ch.in_checkmate() };
+}
+function buildPlan(s) {
+  const c = calInfo(s.cal, s.year), real = (s.puzzles || []).map(preparePuzzle).filter(Boolean);
+  const plan = [];
+  plan.push({ type: 'guess', q: `How many games did you play in ${s.year}?`, answer: fmt(s.games), options: shuffle([s.games, ...numberDecoys(s.games)]).map(fmt) });
+  const bm = MONTHS[c.busiestMonth];
+  plan.push({ type: 'guess', q: 'Which month did you play the most?', answer: bm, options: shuffle([bm, ...shuffle(MONTHS.filter(m => m !== bm)).slice(0, 3)]) });
+  plan.push(real[0] ? { type: 'real', p: real[0], label: 'Your best moment' } : { type: 'puzzle', piece: 'knight', label: 'Unlock the next card', q: 'Move the knight to the glowing square to see your rating journey.' });
+  const o = s.white || s.black;
+  if (o) {
+    const pool = ['Italian Game', 'Sicilian Defense', "Queen's Gambit", 'London System', 'French Defense', 'Ruy Lopez', 'Caro-Kann Defense', 'Scandinavian Defense', 'English Opening', "King's Indian Defense"].filter(x => x.toLowerCase() !== o.name.toLowerCase());
+    plan.push({ type: 'guess', q: `Which opening did you play most as ${s.white ? 'white' : 'black'}?`, answer: o.name, options: shuffle([o.name, ...shuffle(pool).slice(0, 3)]) });
+  } else {
+    const wr = Math.round(s.winRate * 100);
+    plan.push({ type: 'guess', q: 'What was your win rate?', answer: wr + '%', options: shuffle([wr, ...[wr - 15, wr + 12, wr - 6].map(x => Math.max(1, Math.min(99, x)))]).map(x => x + '%') });
+  }
+  plan.push(real[1] ? { type: 'real', p: real[1], label: 'Another highlight' } : { type: 'puzzle', piece: 'queen', label: 'Unlock the next card', q: 'Your rival awaits. Take their king with the queen.' });
+  const pers = ['The night owl', 'The bullet gremlin', 'The early bird', 'The flag hunter', 'The executioner', 'The weekend warrior', 'The marathoner', 'The grinder'].filter(x => x !== s.persona.title);
+  plan.push({ type: 'guess', q: 'What kind of player were you this year?', answer: s.persona.title, options: shuffle([s.persona.title, ...shuffle(pers).slice(0, 3)]) });
+  plan.push({ type: 'free' });
+  plan.push({ type: 'final' });
+  let g = 0; const total = plan.filter(x => x.type === 'guess').length;
+  plan.forEach(x => { if (x.type === 'guess') x.label = `Guess ${++g} of ${total}`; });
+  return plan;
+}
+
+/* ---------- story state ---------- */
+const story = { mode: 'story', i: 0, revealed: [], plan: [], right: 0, solved: 0, puzzles: 0, guesses: 0, caps: [], timer: null, xp: 0, awarded: new Set(), toastQ: [], toasting: false };
+const sbox = $('#sbox'), N = KEYS.length;
+function storyScale() {
+  const s = Math.min(1, (innerHeight - 190) / 640, (innerWidth - 24) / 360);
+  sbox.style.transform = `scale(${s})`;
+  $('#sfit').style.width = 360 * s + 'px'; $('#sfit').style.height = 640 * s + 'px';
+  $('#sprog').style.width = $('#sxp').style.width = 360 * s + 'px';
+  return s;
+}
+function openStory() {
+  if (!stats) return;
+  audio();
+  Object.assign(story, { mode: 'story', plan: buildPlan(stats), i: 0, revealed: Array(N).fill(false), caps: Array(N).fill(''), right: 0, solved: 0, xp: 0, awarded: new Set(), toastQ: [] });
+  story.puzzles = story.plan.filter(x => x.type === 'real' || x.type === 'puzzle').length;
+  story.guesses = story.plan.filter(x => x.type === 'guess').length;
+  stats.bonus = 0;
+  $('#sprog').innerHTML = '<span><i></i></span>'.repeat(N);
+  $('#sprog').style.display = $('#sxp').style.display = '';
+  setXP(0, true);
+  $('#story').classList.add('open'); document.body.style.overflow = 'hidden';
+  storyScale(); showStep();
+}
+function closeStory() {
+  clearTimeout(story.timer); clearInterval(story.replay);
+  $('#story').classList.remove('open'); document.body.style.overflow = '';
+  render();
+}
+function setXP(xp, instant) {
+  const before = lvOf(story.xp);
+  story.xp = xp;
+  const lv = lvOf(xp), f = $('#sxpf');
+  if (instant) { f.style.transition = 'none'; requestAnimationFrame(() => f.style.transition = ''); }
+  f.style.width = (xp % XP_PER_LV) / XP_PER_LV * 100 + '%';
+  $('#sxpl').textContent = 'LV ' + lv; $('#sxpn').textContent = fmt(xp) + ' XP';
+  if (!instant && lv > before) { toast('⬆︎', 'Level up!', `You reached level ${lv}`, 'level'); }
+}
+function addXP(n) { if (n > 0) setXP(story.xp + n); }
+function bonus(n) { stats.bonus = (stats.bonus || 0) + n; addXP(n); }
+function toast(icon, kicker, text, sfx = 'badge') { story.toastQ.push({ icon, kicker, text, sfx }); if (!story.toasting) nextToast(); }
+function nextToast() {
+  const t = story.toastQ.shift(), el = $('#stoast');
+  if (!t) { story.toasting = false; return; }
+  story.toasting = true;
+  el.innerHTML = `<div class="ic">${t.icon}</div><div><b>${esc(t.kicker)}</b><span>${esc(t.text)}</span></div>`;
+  el.classList.add('on'); SFX[t.sfx] && SFX[t.sfx]();
+  if (t.sfx === 'level') confetti(80, .8);
+  setTimeout(() => { el.classList.remove('on'); setTimeout(nextToast, 300); }, story.toastQ.length > 2 ? 1000 : 1500);
+}
+function awardBadges(key) {
+  for (const b of badgesOf(stats)) if (b.earned && (b.card === key || key === '*') && !story.awarded.has(b.name)) {
+    story.awarded.add(b.name);
+    toast(b.icon, 'Achievement unlocked', b.name);
+    setTimeout(() => addXP(100), 300);
+  }
+}
+function showStep() {
+  clearTimeout(story.timer); clearInterval(story.replay);
+  const i = story.i;
+  [...$('#sprog').children].forEach((sp, k) => sp.firstElementChild.style.width = k < i || (k === i && story.revealed[i]) ? '100%' : k === i ? '35%' : '0');
+  $('#sprev').style.visibility = i > 0 ? 'visible' : 'hidden';
+  const step = story.plan[i];
+  if (story.revealed[i] || step.type === 'free' || step.type === 'final') return revealCard(i);
+  $('#snext').style.visibility = 'hidden'; $('#sdl').style.visibility = 'hidden';
+  $('#scap').textContent = '';
+  ({ guess: showGuess, puzzle: showPuzzle, real: showReal })[step.type](step);
+}
+function revealCard(i) {
+  const fresh = !story.revealed[i];
+  story.revealed[i] = true;
+  if (i === N - 1 && fresh) { awardBadges('*'); stats.bonus = stats.bonus || 0; }
+  sbox.className = 'box anim';
+  sbox.innerHTML = cardHTML(i) + '<div class="tapL"></div><div class="tapR"></div>';
+  countUp(sbox);
+  if (fresh) {
+    SFX.unlock();
+    if (i < N - 1) awardBadges(KEYS[i]);
+    else { story.caps[i] = `Final score: ${story.right}/${story.guesses} guesses, ${story.solved}/${story.puzzles} puzzles first try. Level ${lvOf(story.xp)}.`; setTimeout(() => { SFX.win(); confetti(220, 1.2); }, 500); }
+  }
+  $('#scap').textContent = story.caps[i] || '';
+  $('#snext').style.visibility = 'visible'; $('#sdl').style.visibility = 'visible';
+  $('#snext').textContent = i === N - 1 ? 'Done' : 'Next ›';
+  [...$('#sprog').children][i].firstElementChild.style.width = '100%';
+}
+function countUp(root) {
+  const re = /^([+\-−x]?)([\d,]+)(%?)$/;
+  const leaves = [...root.querySelectorAll('.card *')].filter(el => !el.children.length && re.test(el.textContent.trim()));
+  for (const el of leaves) {
+    const [, pre, num, suf] = el.textContent.trim().match(re);
+    const target = +num.replace(/,/g, ''), comma = num.includes(',');
+    if (target < 2 || target === stats.year) continue;
+    const t0 = performance.now(), dur = 1000;
+    const tick = now => {
+      const p = Math.min(1, (now - t0) / dur), v = Math.round(target * (1 - Math.pow(1 - p, 3)));
+      el.textContent = pre + (comma ? fmt(v) : v) + suf;
+      if (p < 1 && el.isConnected) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+}
+const gateFoot = () => `<div class="foot" style="color:#888780"><span>${story.i + 1} / ${N}</span><span>${BRAND}</span></div>`;
+function afterGate(cap) { story.caps[story.i] = cap; const i = story.i; story.timer = setTimeout(() => { if (story.i === i && story.mode === 'story') revealCard(i); }, 1300); }
+
+/* ---------- guess ---------- */
+function showGuess(step) {
+  sbox.className = 'box anim';
+  sbox.innerHTML = `<div class="gate"><div class="lbl">${esc(step.label)}</div><div class="q">${esc(step.q)}</div>
+    ${step.options.map(o => `<button class="opt">${esc(o)}</button>`).join('')}<div class="fb"></div>${gateFoot()}</div>`;
+  sbox.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    if (sbox.querySelector('.opt.ok')) return;
+    const ok = b.textContent === step.answer;
+    sbox.querySelectorAll('.opt').forEach(x => { if (x.textContent === step.answer) x.classList.add('ok'); });
+    if (!ok) { b.classList.add('bad'); SFX.bad(); } else { story.right++; SFX.good(); confetti(70, .7); bonus(50); }
+    sbox.querySelector('.fb').textContent = ok ? 'Spot on! +50 XP' : `Not quite. It was ${step.answer}.`;
+    afterGate(ok ? 'You guessed it.' : `You guessed ${b.textContent}.`);
+  });
+}
+
+/* ---------- real puzzle from the player's own game ---------- */
+const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟︎' };
+function showReal(step) {
+  const P = step.p, flip = P.color === 'b';
+  let ch = new Chess(P.fen), view = ch, tries = 3, done = false, sel = null, last = null, drag = null;
+  const side = P.color === 'w' ? 'White' : 'Black';
+  sbox.className = 'box anim';
+  sbox.innerHTML = `<div class="gate" style="padding:24px 20px">
+    <div class="lbl">${esc(step.label)} · ${esc(MON3[P.date.getMonth()])} ${P.date.getDate()}</div>
+    <div class="q" style="font-size:23px;margin:10px 0 6px">${P.mate ? `You found mate in 1 here. Find it again.` : 'Find the winning move you played.'}</div>
+    <div style="font-size:13px;color:#B4B2A9;margin-bottom:14px">${side} to move · vs @${esc(P.opp)} (${P.oppRating}) · ${esc(cap(P.cls || ''))} ${esc(P.tc)}</div>
+    <div class="b8" id="b8"></div>
+    <div class="fb" style="text-align:center;margin-top:12px;color:#B4B2A9">Drag a piece, or tap it and then tap a square. 3 tries.</div>
+    <div class="acts2" id="acts2" style="visibility:hidden"><button id="rp">▶ Replay the game</button><button class="go" id="rv">Reveal card ›</button></div>
+    ${gateFoot()}</div>`;
+  const bd = sbox.querySelector('#b8'), fb = sbox.querySelector('.fb');
+  const sqName = (r, c) => 'abcdefgh'[flip ? 7 - c : c] + (flip ? r + 1 : 8 - r);
+  function draw() {
+    const targets = sel && !done ? view.moves({ square: sel, verbose: true }) : [];
+    let h = '';
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+      const sq = sqName(r, c), pc = view.get(sq), t = targets.find(m => m.to === sq);
+      const cls = ['s', (r + c) % 2 ? 'd' : '', last && (last[0] === sq || last[1] === sq) ? 'lm' : '', sel === sq ? 'sl' : '', t ? 'dot' : '', t && pc ? 'cap' : ''].join(' ');
+      h += `<div class="${cls}" data-sq="${sq}">${pc ? `<span class="p8 ${pc.color}">${GLYPH[pc.type]}</span>` : ''}</div>`;
+    }
+    bd.innerHTML = h;
+  }
+  function sqAt(e) {
+    const r = bd.getBoundingClientRect(), c = Math.floor((e.clientX - r.left) / (r.width / 8)), w = Math.floor((e.clientY - r.top) / (r.height / 8));
+    return c >= 0 && w >= 0 && c < 8 && w < 8 ? sqName(w, c) : null;
+  }
+  function shake() { bd.classList.remove('shake'); void bd.offsetWidth; bd.classList.add('shake'); }
+  function finish(cap) {
+    done = true; sel = null; draw();
+    sbox.querySelector('#acts2').style.visibility = 'visible';
+    story.caps[story.i] = cap;
+  }
+  function attempt(from, to) {
+    const mv = ch.move({ from, to, promotion: 'q' });
+    if (!mv) { sel = null; draw(); shake(); SFX.bad(); fb.style.color = '#F09595'; fb.textContent = 'That move isn’t legal here.'; return; }
+    const ok = P.mate ? ch.in_checkmate() : (mv.from === P.from && mv.to === P.to);
+    if (ok) {
+      last = [mv.from, mv.to];
+      mv.captured ? SFX.capture() : SFX.move(); setTimeout(SFX.unlock, 150); confetti(160, 1);
+      fb.style.color = '#97C459';
+      const first = tries === 3;
+      if (first) { story.solved++; bonus(100); } else bonus(40);
+      fb.textContent = (P.mate ? 'Checkmate! Exactly how you won it.' : 'That’s the move!') + (first ? ' +100 XP' : ' +40 XP');
+      finish(first ? 'Solved on the first try.' : `Solved with ${4 - tries} tries.`);
+      return;
+    }
+    ch.undo(); tries--; sel = null; draw(); shake(); SFX.bad();
+    fb.style.color = '#F09595';
+    if (tries > 0) fb.textContent = `Legal, but ${P.mate ? 'not mate' : 'not the move you played'}. ${tries} ${tries === 1 ? 'try' : 'tries'} left.`;
+    else {
+      const m = ch.move(P.answer, { sloppy: true }); last = [m.from, m.to]; SFX.move();
+      fb.style.color = '#FAC775'; fb.textContent = `The winning move was ${P.answer}.`;
+      finish('Out of tries this time.');
+    }
+  }
+  bd.addEventListener('pointerdown', e => {
+    if (done) return;
+    const sq = sqAt(e); if (!sq) return;
+    const pc = ch.get(sq);
+    if (sel && sq !== sel && !(pc && pc.color === ch.turn())) { attempt(sel, sq); return; }
+    if (pc && pc.color === ch.turn()) {
+      sel = sq; draw();
+      drag = { sq, x: e.clientX, y: e.clientY, s: storyScale(), el: bd.querySelector(`[data-sq="${sq}"] .p8`) };
+      bd.setPointerCapture(e.pointerId);
+    }
+  });
+  bd.addEventListener('pointermove', e => { if (drag && drag.el) { drag.el.style.transform = `translate(${(e.clientX - drag.x) / drag.s}px,${(e.clientY - drag.y) / drag.s}px) scale(1.15)`; drag.el.style.zIndex = 9; } });
+  bd.addEventListener('pointerup', e => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    const to = sqAt(e), moved = Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8;
+    if (d.el) d.el.style.transform = '';
+    if (moved && to && to !== d.sq) attempt(d.sq, to);
+  });
+  sbox.querySelector('#rv').onclick = () => revealCard(story.i);
+  sbox.querySelector('#rp').onclick = () => {
+    clearInterval(story.replay);
+    const rc = new Chess(); view = rc; last = null; draw();
+    let k = 0;
+    story.replay = setInterval(() => {
+      if (k >= P.sans.length) { clearInterval(story.replay); SFX.good(); return; }
+      const m = rc.move(P.sans[k++], { sloppy: true });
+      if (!m) { clearInterval(story.replay); return; }
+      last = [m.from, m.to]; m.captured ? SFX.capture() : SFX.move(); draw();
+    }, Math.max(140, Math.min(380, 9000 / P.sans.length)));
+  };
+  draw();
+}
+
+/* ---------- fallback mini puzzle (knight / queen on 5x5) ---------- */
+function showPuzzle(step) {
+  const NN = 5, CELL = 60;
+  let pos, target;
+  if (step.piece === 'knight') {
+    pos = [1, 3];
+    const moves = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]].map(([a, b]) => [pos[0] + a, pos[1] + b]).filter(([c, r]) => c >= 0 && r >= 0 && c < NN && r < NN);
+    target = moves[Math.floor(Math.random() * moves.length)];
+  } else {
+    pos = [0, 4];
+    const opts = [];
+    for (let c = 0; c < NN; c++) for (let r = 0; r < NN; r++) {
+      const dc = c - pos[0], dr = r - pos[1];
+      if ((dc || dr) && (dc === 0 || dr === 0 || Math.abs(dc) === Math.abs(dr)) && Math.max(Math.abs(dc), Math.abs(dr)) >= 2) opts.push([c, r]);
+    }
+    target = opts[Math.floor(Math.random() * opts.length)];
+  }
+  const legal = ([c, r]) => {
+    const dc = Math.abs(c - pos[0]), dr = Math.abs(r - pos[1]);
+    return step.piece === 'knight' ? (dc === 1 && dr === 2) || (dc === 2 && dr === 1) : (dc || dr) && (dc === 0 || dr === 0 || dc === dr);
+  };
+  let sq = '';
+  for (let r = 0; r < NN; r++) for (let c = 0; c < NN; c++) sq += `<div class="sq${(r + c) % 2 ? ' d' : ''}${step.piece === 'knight' && c === target[0] && r === target[1] ? ' tg' : ''}"></div>`;
+  sbox.className = 'box anim';
+  sbox.innerHTML = `<div class="gate"><div class="lbl">${esc(step.label)}</div><div class="q" style="font-size:26px;margin-bottom:18px">${esc(step.q)}</div>
+    <div class="board" id="bd">${sq}
+      ${step.piece === 'queen' ? `<div class="foe" style="left:${target[0] * CELL}px;top:${target[1] * CELL}px">♚</div>` : ''}
+      <div class="pc" id="pc" style="left:${pos[0] * CELL}px;top:${pos[1] * CELL}px">${step.piece === 'knight' ? '♞' : '♛'}</div></div>
+    <div class="fb" style="text-align:center;margin-top:14px;color:#B4B2A9">Drag the piece, or tap it and then tap a square.</div>${gateFoot()}</div>`;
+  const bd = sbox.querySelector('#bd'), pc = sbox.querySelector('#pc'), fb = sbox.querySelector('.fb');
+  let drag = null, done = false, selected = false, tries = 0;
+  const cellAt = (x, y) => { const r = bd.getBoundingClientRect(); const c = Math.floor((x - r.left) / (r.width / NN)), w = Math.floor((y - r.top) / (r.height / NN)); return c >= 0 && w >= 0 && c < NN && w < NN ? [c, w] : null; };
+  const place = ([c, r]) => { pc.style.left = c * CELL + 'px'; pc.style.top = r * CELL + 'px'; };
+  function tryMove(cell) {
+    if (done || !cell || (cell[0] === pos[0] && cell[1] === pos[1])) return;
+    tries++;
+    if (cell[0] === target[0] && cell[1] === target[1]) {
+      done = true; place(cell); pc.classList.remove('sel');
+      if (step.piece === 'queen') { sbox.querySelector('.foe').style.opacity = '0'; SFX.capture(); } else SFX.move();
+      confetti(100, .8);
+      if (tries === 1) { story.solved++; bonus(100); } else bonus(40);
+      fb.style.color = '#97C459';
+      fb.textContent = (step.piece === 'knight' ? 'Perfect jump! Unlocked.' : 'Checkmate! Unlocked.') + (tries === 1 ? ' +100 XP' : ' +40 XP');
+      afterGate(tries === 1 ? 'Puzzle solved on the first try.' : `Puzzle solved in ${tries} tries.`);
+      return;
+    }
+    bd.classList.remove('shake'); void bd.offsetWidth; bd.classList.add('shake'); SFX.bad();
+    fb.style.color = '#F09595';
+    fb.textContent = !legal(cell) ? (step.piece === 'knight' ? 'Knights move in an L: two squares, then one.' : 'Queens move in straight lines and diagonals.') : (step.piece === 'knight' ? 'Legal move, but not the glowing square.' : 'Legal, but the king is elsewhere.');
+  }
+  pc.addEventListener('pointerdown', e => { if (done) return; e.preventDefault(); pc.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, s: storyScale() }; pc.classList.add('drag'); });
+  pc.addEventListener('pointermove', e => { if (drag) pc.style.transform = `translate(${(e.clientX - drag.x) / drag.s}px,${(e.clientY - drag.y) / drag.s}px)`; });
+  pc.addEventListener('pointerup', e => {
+    if (!drag) return;
+    const moved = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 10;
+    drag = null; pc.classList.remove('drag'); pc.style.transform = '';
+    if (moved) tryMove(cellAt(e.clientX, e.clientY)); else { selected = !selected; pc.classList.toggle('sel', selected); }
+  });
+  bd.addEventListener('click', e => { if (selected && e.target !== pc) tryMove(cellAt(e.clientX, e.clientY)); });
+}
+
+/* ---------- friend battle ---------- */
+function openBattle() {
+  audio();
+  story.mode = 'battle';
+  clearTimeout(story.timer);
+  $('#sprog').style.display = $('#sxp').style.display = 'none';
+  $('#story').classList.add('open'); document.body.style.overflow = 'hidden';
+  storyScale();
+  sbox.className = 'box anim';
+  sbox.innerHTML = vsCard(stats, stats.friend, theme);
+  $('#scap').textContent = '';
+  $('#sprev').style.visibility = 'hidden';
+  $('#sdl').style.visibility = $('#snext').style.visibility = 'visible';
+  $('#snext').textContent = 'Done';
+  for (let k = 0; k < 6; k++) setTimeout(() => story.mode === 'battle' && knock(0, 1.2), 400 + k * 500);
+  story.timer = setTimeout(() => {
+    if (story.mode !== 'battle') return;
+    SFX.win(); confetti(200, 1.1);
+    $('#scap').textContent = 'Download the card and send it to them.';
+  }, 3700);
+}
+$('#battle').onclick = e => withBusy(e.target, async () => {
+  const name = $('#fr').value.trim().replace(/^@/, '');
+  if (!/^[A-Za-z0-9_-]{2,25}$/.test(name)) { status('Enter your friend’s Chess.com username to start a battle.', true); return; }
+  if (name.toLowerCase() === stats.user.toLowerCase()) { status('Pick someone other than yourself.', true); return; }
+  stats.friend = stats.demo ? demoFriend(name) : await load(name, stats.year);
+  progress(null);
+  status(`Battle ready: @${stats.user} vs @${stats.friend.user}.`);
+  render(); openBattle();
+});
+
+/* ---------- controls ---------- */
+function storyNext() {
+  if (story.mode === 'battle') return closeStory();
+  const t = story.plan[story.i].type;
+  if (!story.revealed[story.i] && t !== 'free' && t !== 'final') return;
+  if (story.i === N - 1) return closeStory();
+  story.i++; showStep();
+}
+function storyPrev() { if (story.mode === 'story' && story.i > 0) { story.i--; showStep(); } }
+$('#snext').onclick = storyNext; $('#sprev').onclick = storyPrev; $('#sx').onclick = closeStory;
+$('#smute').onclick = () => { muted = !muted; $('#smute').textContent = 'Sound: ' + (muted ? 'off' : 'on'); };
+$('#sdl').onclick = e => withBusy(e.target, async () => { const i = story.mode === 'battle' ? N : story.i; download(await cardPNG(i), fname(i)); });
+sbox.addEventListener('click', e => { if (e.target.classList.contains('tapR')) storyNext(); if (e.target.classList.contains('tapL')) storyPrev(); });
+addEventListener('keydown', e => { if (!$('#story').classList.contains('open')) return; if (e.key === 'ArrowRight') storyNext(); if (e.key === 'ArrowLeft') storyPrev(); if (e.key === 'Escape') closeStory(); });
+addEventListener('resize', () => { if ($('#story').classList.contains('open')) storyScale(); });
+$('#play').onclick = openStory;
+
+/* ---------- board colors ---------- */
+const BOARDS = { green: ['#EEEED2', '#769656'], wood: ['#F0D9B5', '#B58863'], blue: ['#DEE3E6', '#8CA2AD'], slate: ['#C9CDD2', '#5B6370'], purple: ['#EAE3F5', '#8877B7'] };
+function setBoard(k) { const [l, d] = BOARDS[k] || BOARDS.green; document.body.style.setProperty('--bl', l); document.body.style.setProperty('--bd', d); try { localStorage.setItem('board', k); } catch { } }
+$('#board').onchange = e => setBoard(e.target.value);
+try { const k = localStorage.getItem('board'); if (k && BOARDS[k]) { $('#board').value = k; setBoard(k); } } catch { }
+
+$('#themes').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  theme = b.dataset.t;
+  document.querySelectorAll('#themes button').forEach(x => x.classList.toggle('on', x === b));
+  render();
+});
+$('#demo').onclick = () => { stats = demoStats(); status('Showing demo data for a made-up player.'); progress(null); render(); openStory(); };
+$('#f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const user = $('#u').value.trim().replace(/^@/, '');
+  if (!/^[A-Za-z0-9_-]{2,25}$/.test(user)) { status('Enter a valid Chess.com username (letters, numbers, - or _).', true); return; }
+  $('#go').disabled = true;
+  try {
+    const s = await load(user, +$('#y').value);
+    if (!s.games) throw new Error('No standard chess games found for that year.');
+    stats = s; render();
+    status(`Done. ${fmt(s.games)} games from ${s.year}.`); progress(null); openStory();
+  } catch (err) {
+    console.error(err); progress(null);
+    status(err.message === 'Failed to fetch' ? 'Couldn’t reach Chess.com. Check your connection and try again.' : err.message, true);
+  } finally { $('#go').disabled = false; }
+});
+</script>
+</body>
+</html>
